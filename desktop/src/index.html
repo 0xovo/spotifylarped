@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spotifylarped</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<div id="splash" title="Skip">
+  <img src="assets/splash.svg" alt="Spotifylarped">
+</div>
+
+<div id="wizard" class="hidden">
+  <div class="wizard-col">
+    <div class="wizard-head">
+      <img src="assets/logo.svg" alt="" class="mark">
+      <span class="wordmark">Spotifylarped</span>
+      <span class="kicker" id="wizard-kicker">01 / 04</span>
+    </div>
+
+    <section class="wstep" id="wstep-1">
+      <img src="assets/banner.png" alt="Spotifylarped" class="banner">
+      <h1>Before you flip the switch</h1>
+      <p>Spotifylarped plays your picks silently while you sleep.</p>
+      <p>Two ground rules:</p>
+      <ul class="rules">
+        <li><svg class="rule-ico warn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4L2.8 19.5h18.4L12 4z"/><path d="M12 10v4.2"/><circle cx="12" cy="16.9" r="0.7" fill="currentColor" stroke="none"/></svg>Automated looping breaks Spotify terms. Your account can be flagged or banned.</li>
+        <li><svg class="rule-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 11.2V16"/><circle cx="12" cy="8" r="0.7" fill="currentColor" stroke="none"/></svg>Keep Private Session OFF while larping. Turn it ON when you listen for real.</li>
+      </ul>
+      <h2 class="sub">Create your Spotify app</h2>
+      <p>Artist and album picking needs a free app in your own Spotify developer account. Playback does not need any of this.</p>
+      <button class="btn primary block" id="open-dashboard"><svg class="btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4L11 13M9 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-3"/></svg><span>Open the Spotify dashboard</span></button>
+      <div class="copyrows">
+        <div class="copyrow"><span class="copyrow-label">App name</span><code>Larped</code><button class="btn small copy" data-copy="Larped">Copy</button></div>
+        <div class="copyrow"><span class="copyrow-label">Description</span><code class="wrap">Personal playback scheduler. Controls my own Spotify playback through the Web API: search, queue, and scheduled listening sessions on my own account.</code><button class="btn small copy" data-copy="Personal playback scheduler. Controls my own Spotify playback through the Web API: search, queue, and scheduled listening sessions on my own account.">Copy</button></div>
+        <div class="copyrow"><span class="copyrow-label">Redirect URI</span><code>http://127.0.0.1:8973/callback</code><button class="btn small copy" data-copy="http://127.0.0.1:8973/callback">Copy</button></div>
+        <div class="copyrow"><span class="copyrow-label">APIs used</span><label class="apicheck"><input type="checkbox" id="webapi-check"><span class="box"></span>Web API</label><span class="hint">Same box you tick in the dashboard.</span></div>
+      </div>
+      <label class="check"><input type="checkbox" id="risk-check"> I get the risk. Let me larp.</label>
+      <div class="wizard-foot">
+        <span></span>
+        <button class="btn primary" id="w1-next" disabled>I get it, continue</button>
+      </div>
+    </section>
+
+    <section class="wstep hidden" id="wstep-2">
+      <h1>Unlock artist and album picks (optional)</h1>
+      <p>Track search works out of the box. Add your own free Spotify Client ID to search artists and albums too.</p>
+      <label class="field"><span>Spotify Client ID</span>
+        <input type="text" id="client-id-input" placeholder="Paste the client ID from your app settings" autocomplete="off" spellcheck="false">
+      </label>
+      <p class="hint">Set Redirect URI in your Spotify app to: <code>http://127.0.0.1:8973/callback</code></p>
+      <p class="error hidden" id="w2-error"></p>
+      <div class="wizard-foot">
+        <button class="btn" data-back="1">Back</button>
+        <span>
+          <button class="btn" id="w2-skip">Skip, tracks only</button>
+          <button class="btn primary" id="w2-next">Save and connect</button>
+        </span>
+      </div>
+    </section>
+
+    <section class="wstep hidden" id="wstep-3">
+      <h1>Connect search</h1>
+      <p>One sign-in and artist and album picking unlocks. It finishes on its own.</p>
+      <p class="status-line hidden" id="w3-status"></p>
+      <button class="btn primary block" id="w3-test">Sign in with Spotify</button>
+      <div id="w3-link" class="hidden">
+        <p class="wait-line"><span class="wait-dot"></span>Approve in your browser. This finishes on its own.</p>
+        <p class="hint">A tab can land quietly in a browser window that is already open.</p>
+        <p class="quiet-row">
+          <button class="text-action" id="w3-open">Open the page again</button>
+          <button class="text-action copy" id="w3-copy" data-copy="">Copy the sign-in link</button>
+        </p>
+        <button class="text-action" id="w3-fallback-toggle">Browser did not come back?</button>
+        <div id="w3-fallback" class="hidden">
+          <label class="field"><span>Paste the full address from the browser tab</span><input type="text" id="w3-paste" placeholder="http://127.0.0.1:8973/callback?code=..." autocomplete="off" spellcheck="false"></label>
+          <button class="btn block" id="w3-paste-submit">Submit pasted address</button>
+        </div>
+      </div>
+      <div class="wizard-foot">
+        <button class="btn" data-back="2">Back</button>
+        <button class="btn primary" id="w3-next" disabled>Continue</button>
+      </div>
+    </section>
+
+    <section class="wstep hidden" id="wstep-4">
+      <h1>Connect playback</h1>
+      <p>One sign-in and Spotifylarped can play your picks silently while you sleep.</p>
+      <p class="status-line" id="w4-status">Not connected yet.</p>
+      <button class="btn primary block" id="w4-connect">Sign in with Spotify</button>
+      <div id="w4-login" class="hidden">
+        <p class="wait-line"><span class="wait-dot"></span>Approve in your browser. This finishes on its own.</p>
+        <p class="quiet-row">
+          <button class="text-action" id="w4-open">Open the page again</button>
+          <button class="text-action" id="w4-fallback-toggle">Browser did not come back?</button>
+        </p>
+        <div id="w4-fallback" class="hidden">
+          <label class="field"><span>Paste the address your browser landed on</span>
+            <input type="text" id="w4-redirect" placeholder="http://127.0.0.1:8898/login?code=..." autocomplete="off" spellcheck="false">
+          </label>
+          <button class="btn block" id="w4-finish">Finish sign-in</button>
+        </div>
+      </div>
+      <div class="wizard-foot">
+        <button class="btn" data-back="3">Back</button>
+        <button class="btn primary" id="w4-next" disabled>Save and open app</button>
+      </div>
+    </section>
+
+    <section class="wstep hidden" id="wdone">
+      <div class="done-logo" id="done-logo" role="img" aria-label="Spotifylarped">
+          <svg viewBox="0 0 800 800" aria-hidden="true">
+          <g id="logo-base">
+            <circle cx="400" cy="400" r="210" fill="#1ED760" />
+            <g transform="translate(400, 434) rotate(8)">
+              <g transform="translate(0, 56)">
+                <g class="arc-1">
+                  <path d="M -82 10 Q 0 -15 82 10" fill="none" stroke="#000000" stroke-width="25" stroke-linecap="round" />
+                </g>
+              </g>
+              <g transform="translate(0, 4)">
+                <g class="arc-2">
+                  <path d="M -110 13 Q 0 -20 110 13" fill="none" stroke="#000000" stroke-width="29" stroke-linecap="round" />
+                </g>
+              </g>
+              <g transform="translate(0, -52)">
+                <g class="arc-3">
+                  <path d="M -138 17 Q 0 -26 138 17" fill="none" stroke="#000000" stroke-width="33" stroke-linecap="round" />
+                </g>
+              </g>
+            </g>
+          </g>
+          <g transform="translate(520, 276)">
+            <g class="sleep-z">
+              <path d="M -16 -18 L 16 -18 L -15 18 L 17 18" fill="none" stroke="#000000" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M -16 -18 L 16 -18 L -15 18 L 17 18" fill="none" stroke="#1ED760" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round" />
+            </g>
+          </g>
+          <g transform="translate(400, 294)">
+            <g class="mask">
+              <path d="M -194 -8 C -192 -31, -158 -48, -96 -48 C -46 -48, -22 -33, 0 -33 C 22 -33, 46 -48, 96 -48 C 158 -48, 192 -31, 194 -8 C 196 15, 182 33, 154 40 C 114 50, 56 46, 24 22 C 13 14, 6 9, 0 9 C -6 9, -13 14, -24 22 C -56 46, -114 50, -154 40 C -182 33, -196 15, -194 -8 Z" fill="#000000" />
+              <g transform="translate(0, -3)">
+                <g class="eye-slits">
+                  <path d="M -126 -3 C -96 -14, -56 -13, -36 0 C -56 10, -96 10, -126 -3 Z" fill="#1ED760" />
+                  <path d="M 36 0 C 56 -13, 96 -14, 126 -3 C 96 10, 56 10, 36 0 Z" fill="#1ED760" />
+                </g>
+              </g>
+            </g>
+          </g>
+        </svg>
+        </div>
+      <h1 class="done-headline">Now you can larp your way through music.</h1>
+      <p class="done-sub">Device ready. Speakers silent. Dignity intact.</p>
+      <button class="btn primary block" id="done-open">Open the app</button>
+    </section>
+  </div>
+</div>
+
+<div id="shell" class="hidden">
+  <header class="topbar">
+    <span class="brand"><img src="assets/logo.svg" alt="" class="mark"> Spotifylarped</span>
+    <span class="top-actions">
+    <button class="btn small" id="settings-gear" aria-label="Settings"><svg class="theme-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+    <button class="btn small" id="theme-toggle"><svg class="theme-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5 5l1.6 1.6M17.4 17.4L19 19M19 5l-1.6 1.6M6.6 17.4L5 19"/></svg><span>Light</span></button>
+    </span>
+  </header>
+  <main>
+    <section class="screen" id="screen-switch">
+      <div class="switch-logo" id="switch-logo">
+        <svg viewBox="0 0 800 800" aria-hidden="true">
+          <g id="logo-base">
+            <circle cx="400" cy="400" r="210" fill="#1ED760" />
+            <g transform="translate(400, 434) rotate(8)">
+              <g transform="translate(0, 56)">
+                <g class="arc-1">
+                  <path d="M -82 10 Q 0 -15 82 10" fill="none" stroke="#000000" stroke-width="25" stroke-linecap="round" />
+                </g>
+              </g>
+              <g transform="translate(0, 4)">
+                <g class="arc-2">
+                  <path d="M -110 13 Q 0 -20 110 13" fill="none" stroke="#000000" stroke-width="29" stroke-linecap="round" />
+                </g>
+              </g>
+              <g transform="translate(0, -52)">
+                <g class="arc-3">
+                  <path d="M -138 17 Q 0 -26 138 17" fill="none" stroke="#000000" stroke-width="33" stroke-linecap="round" />
+                </g>
+              </g>
+            </g>
+          </g>
+          <g transform="translate(520, 276)">
+            <g class="sleep-z">
+              <path d="M -16 -18 L 16 -18 L -15 18 L 17 18" fill="none" stroke="#000000" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M -16 -18 L 16 -18 L -15 18 L 17 18" fill="none" stroke="#1ED760" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round" />
+            </g>
+          </g>
+          <g transform="translate(400, 294)">
+            <g class="mask">
+              <path d="M -194 -8 C -192 -31, -158 -48, -96 -48 C -46 -48, -22 -33, 0 -33 C 22 -33, 46 -48, 96 -48 C 158 -48, 192 -31, 194 -8 C 196 15, 182 33, 154 40 C 114 50, 56 46, 24 22 C 13 14, 6 9, 0 9 C -6 9, -13 14, -24 22 C -56 46, -114 50, -154 40 C -182 33, -196 15, -194 -8 Z" fill="#000000" />
+              <g transform="translate(0, -3)">
+                <g class="eye-slits">
+                  <path d="M -126 -3 C -96 -14, -56 -13, -36 0 C -56 10, -96 10, -126 -3 Z" fill="#1ED760" />
+                  <path d="M 36 0 C 56 -13, 96 -14, 126 -3 C 96 10, 56 10, 36 0 Z" fill="#1ED760" />
+                </g>
+              </g>
+            </g>
+          </g>
+        </svg>
+      </div>
+      <div class="switch-hero">
+        <div class="switch-status" id="switch-status">Off. Total silence.</div>
+        <button id="big-switch" aria-label="Flip the switch"><span class="knob"></span></button>
+        <div class="switch-now" id="switch-now"></div>
+        <button class="text-action hidden" id="switch-start-anyway">Start anyway</button>
+        <button class="text-action hidden" id="switch-nopicks">No picks yet. Add some</button>
+      </div>
+      <div class="acct-card hidden" id="switch-signin"></div>
+      <p class="preflight">Private Session off in Spotify, or plays do not count.</p>
+    </section>
+
+    <section class="screen hidden" id="screen-picks">
+      <div class="picks-head">
+        <h1 id="picks-title">Pick 5 favourite artists</h1>
+        <div class="pick-tabs">
+          <button class="ptab active" data-kind="artist">Artists <span class="ptab-n" data-ptab-n="artist"></span></button>
+          <button class="ptab" data-kind="track">Tracks <span class="ptab-n" data-ptab-n="track"></span></button>
+          <button class="ptab" data-kind="album">Albums <span class="ptab-n" data-ptab-n="album"></span></button>
+        </div>
+        <div class="pick-count">
+          <span class="slots" id="pick-slots"><span></span><span></span><span></span><span></span><span></span></span>
+          <span class="count-words" id="pick-count-words">0 of 5</span>
+          <button class="text-action hidden" id="pick-surprise">Surprise me</button>
+        </div>
+        <div class="search-wrap"><svg class="search-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input type="search" id="search-input" placeholder="Search artists"></div>
+        <p class="picks-note hidden" id="picks-note" role="alert"></p>
+        <div class="chips" id="pick-chips"></div>
+      </div>
+      <div class="locked hidden" id="search-locked"></div>
+      <div class="results" id="search-results"></div>
+      <div id="top-stuff" class="hidden">
+        <h2 class="sub">Your top stuff</h2>
+        <p class="toplabel">Top artists</p>
+        <div class="results" id="top-artists"></div>
+        <p class="toplabel">Top tracks</p>
+        <div class="results" id="top-tracks"></div>
+      </div>
+    </section>
+
+    <section class="screen hidden" id="screen-plan">
+      <h1>Plan</h1>
+      <div class="goalctl plan-goal" data-goalctl data-input="target-input">
+        <span class="goalctl-label">Yearly goal</span>
+        <div class="goal-hero">
+          <button type="button" class="goal-step" data-goal-step="-1000" aria-label="Goal down 1,000">-</button>
+          <button type="button" class="goal-readout" data-goal-readout><span data-goal-value>0</span><span class="goal-unit">minutes</span></button>
+          <button type="button" class="goal-step" data-goal-step="1000" aria-label="Goal up 1,000">+</button>
+        </div>
+        <input type="number" id="target-input" class="goal-exact hidden" min="0" step="500" aria-label="Yearly minutes goal, exact value">
+        <div class="goal-track">
+          <input type="range" class="goal-slider" data-goal-slider min="0" max="200000" step="500" value="0" aria-label="Yearly minutes goal slider">
+          <span class="goal-tick" data-goal-tick></span>
+        </div>
+        <div class="goal-scale"><span class="goal-scale-min">0</span><span class="goal-tick-cap" data-goal-tickcap>recommended pace</span><span class="goal-scale-max">200,000</span></div>
+        <div class="goal-chips">
+          <button type="button" data-goal-chip="10000">10k</button>
+          <button type="button" data-goal-chip="25000">25k</button>
+          <button type="button" data-goal-chip="50000">50k</button>
+          <button type="button" data-goal-chip="100000">100k</button>
+        </div>
+        <p class="goal-note hidden" data-goal-note>Above the recommended pace. Your call.</p>
+      </div>
+      <p class="plan-daily" id="plan-daily"></p>
+      <div class="plan-progress">
+        <div class="plan-bar"><div class="plan-bar-fill" id="plan-bar-fill"></div></div>
+        <p class="plan-progress-line" id="plan-progress-line"></p>
+      </div>
+      <button class="text-action" id="plan-details-toggle" aria-expanded="false">Details</button>
+      <div id="plan-details" class="hidden">
+        <p class="hint" id="plan-window"></p>
+        <p id="plan-body"></p>
+        <div class="plan-detail-rows">
+          <div class="drow"><span>Status</span><span class="tag" id="plan-tag">Feasible</span></div>
+          <div class="drow"><span>Active days</span><span class="dval" id="stat-days">0</span></div>
+          <div class="drow"><span>Nov 15 max</span><span class="dval" id="stat-max">0</span></div>
+        </div>
+        <div class="caps-row">
+          <span>Target 60-180/d</span><span>Recommended 240/d</span><span>Recommended 1,100/wk</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen hidden" id="screen-larp">
+      <h1>Spotify LARP</h1>
+      <p class="lede">Your year. Allegedly.</p>
+      <div id="larp-stage" data-dir="next">
+        <div id="larp-progress"></div>
+        <button id="larp-close" aria-label="Close LARP"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        <div class="larp-card" id="larp-card"></div>
+      </div>
+      <div class="larp-actions">
+        <span class="larp-nav" id="larp-nav">
+          <button class="btn" id="larp-prev"><svg class="btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg><span>Back</span></button>
+          <span class="larp-counter" id="larp-counter">01 / 06</span>
+          <button class="btn" id="larp-next"><span>Next</span><svg class="btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg></button>
+        </span>
+        <button class="btn primary hidden" id="larp-go-switch">Turn on the Switch</button>
+        <button class="btn" id="larp-save"><svg class="btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v10.5m0 0L8 10.5m4 4.5l4-4.5"/><path d="M4 19.5h16"/></svg><span>Save image</span></button>
+        <span class="larp-saved" id="larp-saved"></span>
+      </div>
+    </section>
+
+    <section class="screen hidden" id="screen-settings">
+      <h1>Settings</h1>
+
+      <h2 class="sub"><svg class="sub-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M10 8.8l5.5 3.2-5.5 3.2z" fill="currentColor" stroke="none"/></svg>Listening</h2>
+      <div class="setrow link" id="set-goal-row"><label>Yearly goal</label><span class="set-value" id="set-goal-value"></span><svg class="set-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg></div>
+      <div class="setrow stack hours-row"><div class="set-line"><label>Active hours</label><span class="set-value" id="set-hours-summary"></span></div>
+        <div class="hours-ctl">
+          <span class="hours-start"><div class="csel" id="set-window-hour"></div><span class="set-sep">:</span><div class="csel" id="set-window-minute"></div></span>
+          <span class="hours-len"><input type="range" class="qty-slider" id="set-window-minutes" min="60" max="1440" step="15" aria-label="Active hours length"><span class="qty-val" id="set-window-minutes-val"></span></span>
+        </div>
+      </div>
+      <div class="setrow"><label>Start volume</label><div class="set-ctl qty"><input type="range" class="qty-slider" id="set-volume" min="0" max="100" step="1" aria-label="Start volume percent"><span class="qty-val" id="set-volume-val"></span></div></div>
+      <div class="setrow"><label>Real library mix</label><div class="set-ctl qty"><input type="range" class="qty-slider" id="set-mix" min="20" max="30" step="1" aria-label="Real library mix percent"><span class="qty-val" id="set-mix-val"></span></div></div>
+
+      <h2 class="sub"><svg class="sub-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7h9.5M18 7h2.5M3.5 12h2.5M11 12h9.5M3.5 17h11M19.5 17h1"/><circle cx="15.5" cy="7" r="2.3"/><circle cx="8.5" cy="12" r="2.3"/><circle cx="17" cy="17" r="2.3"/></svg>App</h2>
+      <div class="setrow"><label>Theme</label><div class="set-ctl"><div class="csel" id="set-theme"></div></div></div>
+      <div class="setrow"><label>Playback mode</label><span class="set-value" id="set-playback-mode">Hybrid</span></div>
+      <div class="setrow"><label>Audio output</label><span class="set-value">Silent only</span></div>
+      <div class="setrow"><label>Device name</label><div class="set-ctl"><input type="text" id="set-device"></div></div>
+
+      <h2 class="sub"><svg class="sub-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v10.5m0 0L8 10.5m4 4.5l4-4.5"/><path d="M4 19.5h16"/></svg>Data</h2>
+      <div id="acct-rows"></div>
+      <div class="setrow"><label>Logged so far</label><span class="set-value" id="set-logged">0 min</span></div>
+      <div class="setrow"><span class="row-main"><label>Import listening history</label><span class="row-sub">Endsong files from your Spotify privacy download</span></span><div class="set-ctl"><input type="file" id="import-files" accept=".json" multiple hidden><button class="btn small" id="import-run">Import</button></div></div>
+      <p class="hint import-hint" id="import-status"></p>
+
+      <button class="adv-toggle" id="adv-toggle" aria-expanded="false"><span>Advanced</span><svg class="adv-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9.5L12 15.5l6-6"/></svg></button>
+      <div id="adv-fold" class="hidden">
+
+      <div class="setrow stack"><label>Spotify Client ID</label><div><input type="text" id="set-client-id" autocomplete="off" spellcheck="false"></div></div>
+      <div class="setrow stack"><label>Redirect URI</label><div class="code-row"><code>http://127.0.0.1:8973/callback</code><button class="btn small copy" data-copy="http://127.0.0.1:8973/callback">Copy</button></div></div>
+      <div class="setrow stack"><label>Sign-in fallback</label><div><button class="text-action" id="set-fallback-toggle">Browser did not come back?</button><div id="set-fallback" class="hidden"><input type="text" id="set-paste" placeholder="http://127.0.0.1:8973/callback?code=..." autocomplete="off" spellcheck="false"><button class="btn small" id="set-paste-submit">Submit pasted address</button></div></div></div>
+      <div class="setrow"><label>Market</label><div class="set-ctl"><div class="csel" id="set-market"></div></div></div>
+
+      <div class="setrow"><label>Start jitter</label><div class="set-ctl qty"><input type="range" class="qty-slider" id="set-jitter" min="0" max="120" step="5" aria-label="Start jitter in minutes"><span class="qty-val" id="set-jitter-val"></span></div></div>
+      <div class="setrow"><label>Pause after you play</label><div class="set-ctl qty"><input type="range" class="qty-slider" id="set-afk" min="0" max="3600" step="60" aria-label="Pause after you play, in seconds"><span class="qty-val" id="set-afk-val"></span></div></div>
+      <div class="setrow stack"><label>Listening rhythm</label><div><button class="btn small" id="shuffle-rhythm">Shuffle my rhythm</button></div></div>
+      <div class="setrow"><label>Recommended limits</label><span class="set-value">240 a day, 1,100 a week</span></div>
+
+      <div class="setrow"><label>Already listened</label><div class="set-ctl qty"><input type="range" class="qty-slider" id="set-already" min="0" max="100000" step="500" aria-label="Already listened minutes"><span class="qty-val" id="set-already-val"></span></div></div>
+      <p class="set-note" id="set-already-note"></p>
+      <div class="setrow"><label>Setup</label><div class="set-ctl"><button class="btn small" id="run-setup">Run setup again</button></div></div>
+      </div>
+      <input type="hidden" id="set-target">
+      <p class="status-line" id="settings-status"></p>
+    </section>
+  </main>
+
+  <nav class="tabs">
+    <span class="tab-glider" id="tab-glider"></span>
+    <button class="tab active" data-screen="switch"><svg class="tab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="7" width="19" height="10" rx="5"/><circle cx="15.5" cy="12" r="2.4" fill="currentColor" stroke="none"/></svg><span>Switch</span></button>
+    <button class="tab" data-screen="picks"><svg class="tab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 6h10M10 12h10M10 18h10"/><circle cx="4.6" cy="6" r="1.3" fill="currentColor" stroke="none"/><circle cx="4.6" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="4.6" cy="18" r="1.3" fill="currentColor" stroke="none"/></svg><span>Picks</span></button>
+    <button class="tab" data-screen="plan"><svg class="tab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/></svg><span>Plan</span></button>
+    <button class="tab" data-screen="larp"><svg class="tab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13.6A8.2 8.2 0 1 1 10.4 4a6.6 6.6 0 0 0 9.6 9.6z"/></svg><span>LARP</span></button>
+  </nav>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

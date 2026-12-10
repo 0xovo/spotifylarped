@@ -1,0 +1,198 @@
+{
+  "albums": {
+    "href": "https://api.spotify.com/v1/search?query=daft&type=album&offset=0&limit=10",
+    "items": [
+      {
+        "album_type": "album",
+        "artists": [
+          {
+            "name": "Daft Punk"
+          }
+        ],
+        "external_urls": {
+          "spotify": "https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy"
+        },
+        "href": "https://api.spotify.com/v1/albums/4aawyAB9vmqN3uQ7FjRGTy",
+        "id": "4aawyAB9vmqN3uQ7FjRGTy",
+        "images": [
+          {
+            "height": 640,
+            "url": "https://i.scdn.co/image/ram-640",
+            "width": 640
+          }
+        ],
+        "name": "Random Access Memories",
+        "release_date": "2013-05-17",
+        "release_date_precision": "day",
+        "total_tracks": 13,
+        "type": "album"
+      },
+      {
+        "album_type": "album",
+        "artists": [
+          {
+            "name": "Daft Punk"
+          }
+        ],
+        "external_urls": {
+          "spotify": "https://open.spotify.com/album/2noRn2Aes5aoNVsU6iWThc"
+        },
+        "href": "https://api.spotify.com/v1/albums/2noRn2Aes5aoNVsU6iWThc",
+        "id": "2noRn2Aes5aoNVsU6iWThc",
+        "images": [],
+        "name": "Discovery",
+        "release_date": "2001-03-12",
+        "release_date_precision": "day",
+        "total_tracks": 14,
+        "type": "album"
+      }
+    ],
+    "limit": 10,
+    "next": null,
+    "offset": 0,
+    "previous": null,
+    "total": 2
+  },
+  "artists": {
+    "href": "https://api.spotify.com/v1/search?query=daft&type=artist&offset=0&limit=10",
+    "items": [
+      {
+        "external_urls": {
+          "spotify": "https://open.spotify.com/artist/4tZwfgrHOc3mvqYlEYSvVi"
+        },
+        "followers": {
+          "href": null,
+          "total": 5123456
+        },
+        "genres": [
+          "electronic",
+          "house"
+        ],
+        "href": "https://api.spotify.com/v1/artists/4tZwfgrHOc3mvqYlEYSvVi",
+        "id": "4tZwfgrHOc3mvqYlEYSvVi",
+        "images": [
+          {
+            "height": 640,
+            "url": "https://i.scdn.co/image/daft-640",
+            "width": 640
+          },
+          {
+            "height": 320,
+            "url": "https://i.scdn.co/image/daft-320",
+            "width": 320
+          }
+        ],
+        "name": "Daft Punk",
+        "popularity": 78,
+        "type": "artist",
+        "uri": "spotify:artist:4tZwfgrHOc3mvqYlEYSvVi"
+      },
+      {
+        "external_urls": {
+          "spotify": "https://open.spotify.com/artist/0gxyHStUsqpMadRV0Di1Qt"
+        },
+        "followers": {
+          "href": null,
+          "total": 123456
+        },
+        "genres": [],
+        "href": "https://api.spotify.com/v1/artists/0gxyHStUsqpMadRV0Di1Qt",
+        "id": "0gxyHStUsqpMadRV0Di1Qt",
+        "images": [],
+        "name": "Daft Beatles",
+        "popularity": 12,
+        "type": "artist",
+        "uri": "spotify:artist:0gxyHStUsqpMadRV0Di1Qt"
+      }
+    ],
+    "limit": 10,
+    "next": null,
+    "offset": 0,
+    "previous": null,
+    "total": 2
+  },
+  "tracks": {
+    "href": "https://api.spotify.com/v1/search?query=daft&type=track&offset=0&limit=10",
+    "items": [
+      {
+        "album": {
+          "album_type": "album",
+          "artists": [
+            {
+              "name": "Daft Punk"
+            }
+          ],
+          "id": "4aawyAB9vmqN3uQ7FjRGTy",
+          "images": [
+            {
+              "height": 640,
+              "url": "https://i.scdn.co/image/ram-640",
+              "width": 640
+            }
+          ],
+          "name": "Random Access Memories",
+          "release_date": "2013-05-17",
+          "total_tracks": 13,
+          "type": "album"
+        },
+        "artists": [
+          {
+            "name": "Daft Punk"
+          },
+          {
+            "name": "Pharrell Williams"
+          }
+        ],
+        "disc_number": 1,
+        "duration_ms": 369626,
+        "explicit": false,
+        "href": "https://api.spotify.com/v1/tracks/0c6xShpzGSGxwsZBvKzLBc",
+        "id": "0c6xShpzGSGxwsZBvKzLBc",
+        "is_local": false,
+        "name": "Get Lucky",
+        "popularity": 82,
+        "track_number": 7,
+        "type": "track",
+        "uri": "spotify:track:0c6xShpzGSGxwsZBvKzLBc",
+        "preview_url": "https://p.scdn.co/mp3-preview/get-lucky-clip"
+      },
+      {
+        "album": {
+          "album_type": "single",
+          "artists": [
+            {
+              "name": "Daft Punk"
+            }
+          ],
+          "id": "2ePFwKBf7qB2sTINqiNzAA",
+          "images": [],
+          "name": "One More Time (Radio Edit)",
+          "release_date": "2000-11-13",
+          "total_tracks": 1,
+          "type": "album"
+        },
+        "artists": [
+          {
+            "name": "Daft Punk"
+          }
+        ],
+        "disc_number": 1,
+        "duration_ms": 200040,
+        "explicit": true,
+        "href": "https://api.spotify.com/v1/tracks/1KXxnxNrR0yLRAqKqBxLqP",
+        "id": "1KXxnxNrR0yLRAqKqBxLqP",
+        "is_local": false,
+        "name": "One More Time (Radio Edit)",
+        "popularity": 55,
+        "track_number": 1,
+        "type": "track",
+        "uri": "spotify:track:1KXxnxNrR0yLRAqKqBxLqP"
+      }
+    ],
+    "limit": 10,
+    "next": "https://api.spotify.com/v1/search?query=daft&type=track&offset=10&limit=10",
+    "offset": 0,
+    "previous": null,
+    "total": 42
+  }
+}

@@ -1,0 +1,52 @@
+[package]
+name = "spotifylarped-engine"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Spotifylarped engine increment 1: Spotify client seam (rspotify backend), PKCE auth, keyring token storage, catalog search. No scheduler, no playback control, no UI."
+
+[lib]
+name = "spotifylarped_engine"
+path = "src/lib.rs"
+
+[[bin]]
+name = "spotifylarped-smoke"
+path = "src/bin/spotifylarped-smoke.rs"
+
+[dependencies]
+rspotify = "=0.16.1"
+reqwest = { version = "=0.13.5", features = ["json", "form", "query"] }
+tokio = { version = "=1.54.1", features = ["macros", "rt-multi-thread", "time", "sync"] }
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = "=1.0.145"
+# The platform features are not optional decoration: without one, the
+# keyring crate silently compiles in its in-memory mock store and every
+# save evaporates. sync-secret-service is the Linux backend (the OS
+# keyring this app promises in MIGRATION.md); on macOS and Windows the
+# crate picks its native store and these features are inert.
+keyring = { version = "=3.6.3", features = ["sync-secret-service", "crypto-rust"] }
+sha2 = "=0.11.3"
+base64 = "=0.23.1"
+url = "=2.5.9"
+tiny_http = "=0.12.0"
+chrono = { version = "=0.4.45", default-features = false, features = ["clock", "std", "serde"] }
+thiserror = "=2.0.12"
+librespot-core = "=0.8.0"
+librespot-connect = "=0.8.0"
+http = "=1.6.0"
+librespot-oauth = "=0.8.0"
+librespot-playback = { version = "=0.8.0", default-features = false }
+librespot-metadata = "=0.8.0"
+# Cluster updates (who is the active device, what is playing
+# there) arrive as connect-state protobufs on the dealer socket.
+# Listening ourselves is how displacement yields instantly with
+# the device and track named, instead of guessing from a stopped
+# player. Same pin family as the other librespot crates.
+librespot-protocol = "=0.8.0"
+futures-util = "=0.3.34"
+# Pins matching upstream librespot's own lock; without them the vergen
+# trait mismatch found during the Door 1 probe breaks the build.
+vergen = "=9.0.6"
+vergen-gitcl = "=1.0.8"
+
+env_logger = "0.11"

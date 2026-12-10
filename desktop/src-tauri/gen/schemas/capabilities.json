@@ -1,0 +1,1 @@
+{"default":{"identifier":"default","description":"Main window: listen for session-status events from the backend. Without this grant Tauri v2 denies core:event listen and the Switch screen never updates live.","local":true,"windows":["main"],"permissions":["core:event:allow-listen","core:event:allow-unlisten"]}}

@@ -1,0 +1,295 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" width="800" height="800" role="img" aria-labelledby="title desc">
+  <title id="title">Spotifylarped Splash Logo</title>
+  <desc id="desc">Animated Spotifylarped logo: a green circle with three black sound arcs pulsing in sequence, followed by a black bandit eye mask dropping smoothly from above, green eye slits fading in, a small Z floating up from behind the mask, and a soft fade back to the plain logo.</desc>
+
+  <style>
+    .arc-1 {
+      animation: arc-pulse-1 3.2s cubic-bezier(0.37, 0, 0.63, 1) infinite both;
+    }
+
+    .arc-2 {
+      animation: arc-pulse-2 3.2s cubic-bezier(0.37, 0, 0.63, 1) infinite both;
+    }
+
+    .arc-3 {
+      animation: arc-pulse-3 3.2s cubic-bezier(0.37, 0, 0.63, 1) infinite both;
+    }
+
+    .mask {
+      animation:
+        mask-motion 3.2s cubic-bezier(0.22, 1, 0.36, 1) infinite both,
+        mask-opacity 3.2s cubic-bezier(0.4, 0, 0.2, 1) infinite both;
+    }
+
+    .eye-slits {
+      animation: eye-slits-in 3.2s cubic-bezier(0.22, 1, 0.36, 1) infinite both;
+    }
+
+    .sleep-z {
+      animation:
+        z-float 3.2s cubic-bezier(0.22, 1, 0.36, 1) infinite both,
+        z-fade 3.2s cubic-bezier(0.4, 0, 0.2, 1) infinite both;
+    }
+
+    /* Sequential sound wave pulse: bottom -> middle -> top */
+    @keyframes arc-pulse-1 {
+      0% {
+        transform: translateY(0px) scale(1);
+        opacity: 1;
+        animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      8% {
+        transform: translateY(-4px) scale(1.065);
+        opacity: 0.85;
+        animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+      }
+      18% {
+        transform: translateY(0px) scale(1);
+        opacity: 1;
+      }
+      100% {
+        transform: translateY(0px) scale(1);
+        opacity: 1;
+      }
+    }
+
+    @keyframes arc-pulse-2 {
+      0%, 4% {
+        transform: translateY(0px) scale(1);
+        opacity: 1;
+        animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      12% {
+        transform: translateY(-4px) scale(1.055);
+        opacity: 0.85;
+        animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+      }
+      22% {
+        transform: translateY(0px) scale(1);
+        opacity: 1;
+      }
+      100% {
+        transform: translateY(0px) scale(1);
+        opacity: 1;
+      }
+    }
+
+    @keyframes arc-pulse-3 {
+      0%, 8% {
+        transform: translateY(0px) scale(1);
+        opacity: 1;
+        animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      16% {
+        transform: translateY(-4px) scale(1.045);
+        opacity: 0.85;
+        animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+      }
+      26% {
+        transform: translateY(0px) scale(1);
+        opacity: 1;
+      }
+      100% {
+        transform: translateY(0px) scale(1);
+        opacity: 1;
+      }
+    }
+
+    /* Mask drops smoothly from above, overshoots slightly, one small wobble, settles */
+    @keyframes mask-motion {
+      0%, 22% {
+        transform: translateY(-165px) rotate(-2deg) scale(0.94);
+        animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      37% {
+        transform: translateY(8px) rotate(-2.2deg) scale(1.015);
+        animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+      }
+      43% {
+        transform: translateY(-3.5px) rotate(1.4deg) scale(0.994);
+        animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+      }
+      49% {
+        transform: translateY(0px) rotate(0deg) scale(1);
+      }
+      95.5% {
+        transform: translateY(0px) rotate(0deg) scale(1);
+        animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+      }
+      96%, 100% {
+        transform: translateY(-165px) rotate(-2deg) scale(0.94);
+      }
+    }
+
+    @keyframes mask-opacity {
+      0%, 22% {
+        opacity: 0;
+        animation-timing-function: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+      }
+      29% {
+        opacity: 1;
+      }
+      85% {
+        opacity: 1;
+        animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+      }
+      95% {
+        opacity: 0;
+      }
+      100% {
+        opacity: 0;
+      }
+    }
+
+    /* Eye slits fade and blink open gently as mask settles */
+    @keyframes eye-slits-in {
+      0%, 40% {
+        opacity: 0;
+        transform: scaleY(0.25);
+        animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      52% {
+        opacity: 1;
+        transform: scaleY(1);
+      }
+      95.5% {
+        opacity: 1;
+        transform: scaleY(1);
+        animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+      }
+      96%, 100% {
+        opacity: 0;
+        transform: scaleY(0.25);
+      }
+    }
+
+    /* Small Z floats up from behind the mask and fades out */
+    @keyframes z-float {
+      0%, 50% {
+        transform: translate(0px, 14px) scale(0.55) rotate(-10deg);
+        animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      63% {
+        transform: translate(26px, -44px) scale(0.95) rotate(5deg);
+        animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+      }
+      78% {
+        transform: translate(48px, -104px) scale(1.12) rotate(12deg);
+      }
+      96%, 100% {
+        transform: translate(0px, 14px) scale(0.55) rotate(-10deg);
+      }
+    }
+
+    @keyframes z-fade {
+      0%, 50% {
+        opacity: 0;
+        animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      57% {
+        opacity: 1;
+        animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1);
+      }
+      66% {
+        opacity: 0.92;
+        animation-timing-function: cubic-bezier(0.4, 0, 1, 1);
+      }
+      78% {
+        opacity: 0;
+      }
+      100% {
+        opacity: 0;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .arc-1, .arc-2, .arc-3, .mask, .eye-slits, .sleep-z {
+        animation: none;
+      }
+      .mask {
+        opacity: 1;
+        transform: translateY(0px) rotate(0deg) scale(1);
+      }
+      .eye-slits {
+        opacity: 1;
+        transform: scaleY(1);
+      }
+      .sleep-z {
+        opacity: 0;
+      }
+    }
+  </style>
+
+  <!-- Base logo: bright green circle + three tilted thick black sound arcs -->
+  <g id="logo-base">
+    <circle cx="400" cy="400" r="210" fill="#1ED760" />
+
+    <g transform="translate(400, 434) rotate(8)">
+      <!-- Bottom arc (smallest) -->
+      <g transform="translate(0, 56)">
+        <g class="arc-1">
+          <path d="M -82 10 Q 0 -15 82 10" fill="none" stroke="#000000" stroke-width="25" stroke-linecap="round" />
+        </g>
+      </g>
+
+      <!-- Middle arc -->
+      <g transform="translate(0, 4)">
+        <g class="arc-2">
+          <path d="M -110 13 Q 0 -20 110 13" fill="none" stroke="#000000" stroke-width="29" stroke-linecap="round" />
+        </g>
+      </g>
+
+      <!-- Top arc (widest) -->
+      <g transform="translate(0, -52)">
+        <g class="arc-3">
+          <path d="M -138 17 Q 0 -26 138 17" fill="none" stroke="#000000" stroke-width="33" stroke-linecap="round" />
+        </g>
+      </g>
+    </g>
+  </g>
+
+  <!-- Sleep Z placed behind the mask in paint order -->
+  <g transform="translate(520, 276)">
+    <g class="sleep-z">
+      <path d="M -16 -18 L 16 -18 L -15 18 L 17 18"
+            fill="none"
+            stroke="#000000"
+            stroke-width="14"
+            stroke-linecap="round"
+            stroke-linejoin="round" />
+      <path d="M -16 -18 L 16 -18 L -15 18 L 17 18"
+            fill="none"
+            stroke="#1ED760"
+            stroke-width="7.5"
+            stroke-linecap="round"
+            stroke-linejoin="round" />
+    </g>
+  </g>
+
+  <!-- Black bandit eye mask + two green eye slits -->
+  <g transform="translate(400, 294)">
+    <g class="mask">
+      <!-- Bandit domino mask silhouette wrapping across the upper circle -->
+      <path d="M -194 -8
+               C -192 -31, -158 -48, -96 -48
+               C -46 -48, -22 -33, 0 -33
+               C 22 -33, 46 -48, 96 -48
+               C 158 -48, 192 -31, 194 -8
+               C 196 15, 182 33, 154 40
+               C 114 50, 56 46, 24 22
+               C 13 14, 6 9, 0 9
+               C -6 9, -13 14, -24 22
+               C -56 46, -114 50, -154 40
+               C -182 33, -196 15, -194 -8 Z"
+            fill="#000000" />
+
+      <!-- Two green eye slits -->
+      <g transform="translate(0, -3)">
+        <g class="eye-slits">
+          <path d="M -126 -3 C -96 -14, -56 -13, -36 0 C -56 10, -96 10, -126 -3 Z" fill="#1ED760" />
+          <path d="M 36 0 C 56 -13, 96 -14, 126 -3 C 96 10, 56 10, 36 0 Z" fill="#1ED760" />
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

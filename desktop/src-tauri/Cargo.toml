@@ -1,0 +1,28 @@
+[package]
+name = "spotifylarped"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Spotifylarped: your Wrapped, ghostwritten while you sleep."
+
+[[bin]]
+name = "spotifylarped"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = "2"
+
+[dependencies]
+tauri = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "time", "sync", "process", "io-util"] }
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+reqwest = "=0.13.5"
+base64 = "=0.23.1"
+sha2 = "=0.11.3"
+spotifylarped-engine = { path = "../../app" }
+open = "5"
+zbus = "4"
+
+[workspace]

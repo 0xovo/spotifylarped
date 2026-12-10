@@ -1,0 +1,41 @@
+# Files that must never be committed or pushed.
+# One pattern per line. Blank lines and lines starting with # are ignored.
+# Patterns match against the repo-relative path: * matches anything,
+# including slashes. Add new personal/internal files here as they appear.
+
+# Internal status and process docs
+APP_STATUS.md
+ENGINE_STATUS.md
+*/ENGINE_STATUS.md
+*-pass/*
+research-*.md
+splash-notes.md
+STATUS.md
+*/STATUS.md
+
+# App state and caches
+app_state.json
+scheduler_state.json
+window_state.json
+*librespot-cache/*
+*artwork/*
+*.pcm
+
+# Credential-shaped files
+*.env
+.env*
+*credentials*
+*secret*
+*.pem
+*.key
+id_rsa*
+CLIENT_ID.txt
+
+# Scratch and local output
+shots/*
+ads/*
+probe/*
+desktop/spotifylarped
+target/*
+*/target/*
+.sysroot/*
