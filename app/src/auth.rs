@@ -12,13 +12,15 @@ pub const AUTHORIZE_URL: &str = "https://accounts.spotify.com/authorize";
 pub const TOKEN_URL: &str = "https://accounts.spotify.com/api/token";
 
 /// The exact scope set for the whole app. Nothing more is ever requested.
-pub const SCOPES: [&str; 5] = [
+pub const SCOPES: [&str; 6] = [
     "user-read-private",
     "user-read-playback-state",
     "user-read-currently-playing",
     "user-modify-playback-state",
     // The top lists in Picks (his own most-played artists and tracks).
     "user-top-read",
+    // Liked songs, for the real library mix.
+    "user-library-read",
 ];
 
 pub fn scope_string() -> String {
@@ -273,8 +275,8 @@ mod tests {
         assert_eq!(q["code_challenge_method"], "S256");
         assert_eq!(q["code_challenge"], "challengeY");
         assert_eq!(q["state"], "stateX");
-        // Exactly the five agreed scopes, no more.
-        assert_eq!(q["scope"].split(' ').count(), 5);
+        // Exactly the six agreed scopes, no more.
+        assert_eq!(q["scope"].split(' ').count(), 6);
     }
 
     #[test]

@@ -28,15 +28,25 @@ impl Pick {
     }
 }
 
-/// Source of genuine-library tracks for the mix slot. The scheduler only
-/// ever calls this interface; wiring it to the user's real library is a
-/// later increment.
+/// Source of genuine-library tracks for the mix slot. The shell
+/// fetches the real list (liked songs, most-played as fallback)
+/// before selection and hands it over as a VecLibrary.
 pub trait LibrarySource {
     fn library_tracks(&self) -> Vec<Track>;
 }
 
-/// STUB: returns no library tracks, so the mix slot falls back to picks.
-/// Stands in until the library endpoint is wired in a later increment.
+/// The real library list, fetched by the caller.
+pub struct VecLibrary(pub Vec<Track>);
+
+impl LibrarySource for VecLibrary {
+    fn library_tracks(&self) -> Vec<Track> {
+        self.0.clone()
+    }
+}
+
+/// No library available (signed out of Search, or Spotify refused):
+/// the mix slot falls back to picks, and the shell says so in the
+/// journal instead of pretending the mix ran.
 pub struct PicksOnlyLibrary;
 
 impl LibrarySource for PicksOnlyLibrary {
@@ -515,6 +525,29 @@ mod tests {
         let lib_count = playlist.iter().filter(|t| t.id.starts_with("lib")).count();
         let share = lib_count as f64 / playlist.len() as f64;
         assert!((0.15..=0.35).contains(&share), "library share {share}");
+    }
+
+    #[test]
+    fn library_mix_counts_at_quarter_share() {
+        // The shipped default shape: ratio 0.25 over a full window
+        // budget. Count the actual library tracks in the playlist.
+        let picks = picks(30);
+        let lib: Vec<Track> = (0..50)
+            .map(|i| track(&format!("lib{i}"), &format!("Lib Artist {i}"), 210))
+            .collect();
+        let mut c = cfg();
+        c.library_mix_ratio = 0.25;
+        let mut rng = Rng::new(7);
+        let playlist =
+            select_day_playlist(&picks, &VecLibrary(lib), 480, &[], date(), &c, &mut rng);
+        let lib_count = playlist.iter().filter(|t| t.id.starts_with("lib")).count();
+        let share = lib_count as f64 / playlist.len() as f64;
+        println!(
+            "library mix: {lib_count} of {} tracks = {share:.3}",
+            playlist.len()
+        );
+        assert!(playlist.len() >= 80, "got {}", playlist.len());
+        assert!((0.20..=0.30).contains(&share), "library share {share}");
     }
 
     #[test]

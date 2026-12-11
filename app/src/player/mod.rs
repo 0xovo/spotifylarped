@@ -58,6 +58,12 @@ pub struct PlayerConfig {
     /// PAUSED in it before a fresh flip is our own leftover, taken
     /// over by the flip.
     pub own_device_exclusive: bool,
+    /// Volume the session starts at, percent. Applied once, right
+    /// before the first track loads, so a level changed in Spotify
+    /// since the last session does not carry into this one. A
+    /// resume after a yield does not re-apply it: by then the
+    /// level is the user's business again.
+    pub start_volume_percent: Option<u32>,
 }
 
 impl Default for PlayerConfig {
@@ -70,6 +76,7 @@ impl Default for PlayerConfig {
             start_timeout_secs: 25,
             max_failed_starts: 3,
             own_device_exclusive: false,
+            start_volume_percent: None,
         }
     }
 }

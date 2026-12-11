@@ -5,20 +5,4 @@ target/
 # librespot credential caches, never commit these
 **/librespot-cache/
 
-
 *.pcm
-.sysroot/
-ui-pass/banner.png
-shots/
-
-# internal working notes, local only
-APP_STATUS.md
-app/ENGINE_STATUS.md
-research-*.md
-splash-notes.md
-*-pass/
-probe/
-shots/
-ads/
-desktop/spotifylarped
-tools/blocked-names.txt

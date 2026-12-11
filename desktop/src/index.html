@@ -34,7 +34,7 @@
       <button class="btn primary block" id="open-dashboard"><svg class="btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4L11 13M9 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-3"/></svg><span>Open the Spotify dashboard</span></button>
       <div class="copyrows">
         <div class="copyrow"><span class="copyrow-label">App name</span><code>Larped</code><button class="btn small copy" data-copy="Larped">Copy</button></div>
-        <div class="copyrow"><span class="copyrow-label">Description</span><code class="wrap">Personal playback scheduler. Controls my own Spotify playback through the Web API: search, queue, and scheduled listening sessions on my own account.</code><button class="btn small copy" data-copy="Personal playback scheduler. Controls my own Spotify playback through the Web API: search, queue, and scheduled listening sessions on my own account.">Copy</button></div>
+        <div class="copyrow"><span class="copyrow-label">Description</span><code class="wrap">Sleep timer for my own Spotify accountr. Controls my own Spotify playback through the Web API: search, queue, and scheduled listening sessions on my own account.</code><button class="btn small copy" data-copy="Sleep timer for my own Spotify accountr. Controls my own Spotify playback through the Web API: search, queue, and scheduled listening sessions on my own account.">Copy</button></div>
         <div class="copyrow"><span class="copyrow-label">Redirect URI</span><code>http://127.0.0.1:8973/callback</code><button class="btn small copy" data-copy="http://127.0.0.1:8973/callback">Copy</button></div>
         <div class="copyrow"><span class="copyrow-label">APIs used</span><label class="apicheck"><input type="checkbox" id="webapi-check"><span class="box"></span>Web API</label><span class="hint">Same box you tick in the dashboard.</span></div>
       </div>
@@ -163,7 +163,7 @@
   <header class="topbar">
     <span class="brand"><img src="assets/logo.svg" alt="" class="mark"> Spotifylarped</span>
     <span class="top-actions">
-    <button class="btn small" id="settings-gear" aria-label="Settings"><svg class="theme-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+    <button class="btn small" id="settings-gear" aria-label="Settings" title="Settings"><svg class="theme-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
     <button class="btn small" id="theme-toggle"><svg class="theme-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5 5l1.6 1.6M17.4 17.4L19 19M19 5l-1.6 1.6M6.6 17.4L5 19"/></svg><span>Light</span></button>
     </span>
   </header>
@@ -218,6 +218,15 @@
         <button class="text-action hidden" id="switch-nopicks">No picks yet. Add some</button>
       </div>
       <div class="acct-card hidden" id="switch-signin"></div>
+<div class="now-card hidden" id="now-card" aria-label="Now playing">
+    <span class="now-artwrap"><img class="now-art" id="now-art" alt=""><span class="now-eq" id="now-eq"><i></i><i></i><i></i></span></span>
+    <span class="now-meta">
+      <span class="now-line"><span class="now-title" id="now-title"></span><span class="now-state" id="now-state"></span></span>
+      <span class="now-sub" id="now-sub"></span>
+      <span class="now-bar"><i id="now-fill"></i></span>
+      <span class="now-times"><span id="now-elapsed">0:00</span><span id="now-total"></span></span>
+    </span>
+  </div>
       <p class="preflight">Private Session off in Spotify, or plays do not count.</p>
     </section>
 
@@ -316,49 +325,50 @@
       <h1>Settings</h1>
 
       <h2 class="sub"><svg class="sub-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M10 8.8l5.5 3.2-5.5 3.2z" fill="currentColor" stroke="none"/></svg>Listening</h2>
-      <div class="setrow link" id="set-goal-row"><label>Yearly goal</label><span class="set-value" id="set-goal-value"></span><svg class="set-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg></div>
-      <div class="setrow stack hours-row"><div class="set-line"><label>Active hours</label><span class="set-value" id="set-hours-summary"></span></div>
+      <div class="setrow link" id="set-goal-row" title="How many minutes you want by the end of the year. Tap to change it."><label>Yearly goal</label><span class="set-value" id="set-goal-value"></span><svg class="set-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg></div>
+      <div class="setrow stack hours-row" title="The hours the app may play in. Outside them it waits."><div class="set-line"><label>Active hours</label><span class="set-value" id="set-hours-summary"></span></div>
         <div class="hours-ctl">
           <span class="hours-start"><div class="csel" id="set-window-hour"></div><span class="set-sep">:</span><div class="csel" id="set-window-minute"></div></span>
           <span class="hours-len"><input type="range" class="qty-slider" id="set-window-minutes" min="60" max="1440" step="15" aria-label="Active hours length"><span class="qty-val" id="set-window-minutes-val"></span></span>
         </div>
       </div>
-      <div class="setrow"><label>Start volume</label><div class="set-ctl qty"><input type="range" class="qty-slider" id="set-volume" min="0" max="100" step="1" aria-label="Start volume percent"><span class="qty-val" id="set-volume-val"></span></div></div>
-      <div class="setrow"><label>Real library mix</label><div class="set-ctl qty"><input type="range" class="qty-slider" id="set-mix" min="20" max="30" step="1" aria-label="Real library mix percent"><span class="qty-val" id="set-mix-val"></span></div></div>
+      <div class="setrow" title="How loud each session starts. Changing it applies right away."><label>Start volume</label><div class="set-ctl qty"><input type="range" class="qty-slider" id="set-volume" min="0" max="100" step="1" aria-label="Start volume percent"><span class="qty-val" id="set-volume-val"></span></div></div>
+      <div class="setrow" title="Share of songs mixed in from your own Spotify library."><label>Real library mix</label><div class="set-ctl qty"><input type="range" class="qty-slider" id="set-mix" min="20" max="30" step="1" aria-label="Real library mix percent"><span class="qty-val" id="set-mix-val"></span></div></div>
 
       <h2 class="sub"><svg class="sub-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7h9.5M18 7h2.5M3.5 12h2.5M11 12h9.5M3.5 17h11M19.5 17h1"/><circle cx="15.5" cy="7" r="2.3"/><circle cx="8.5" cy="12" r="2.3"/><circle cx="17" cy="17" r="2.3"/></svg>App</h2>
-      <div class="setrow"><label>Theme</label><div class="set-ctl"><div class="csel" id="set-theme"></div></div></div>
-      <div class="setrow"><label>Playback mode</label><span class="set-value" id="set-playback-mode">Hybrid</span></div>
-      <div class="setrow"><label>Audio output</label><span class="set-value">Silent only</span></div>
-      <div class="setrow"><label>Device name</label><div class="set-ctl"><input type="text" id="set-device"></div></div>
+      <div class="setrow" title="Dark or light. Applies right away."><label>Theme</label><div class="set-ctl"><div class="csel" id="set-theme"></div></div></div>
+      <div class="setrow" title="Hybrid plays here and searches with your own Spotify app."><label>Playback mode</label><span class="set-value" id="set-playback-mode">Hybrid</span></div>
+      <div class="setrow" title="The app is always silent on this device."><label>Audio output</label><span class="set-value">Silent only</span></div>
+      <div class="setrow" title="The name this app shows in Spotify as a device."><label>Device name</label><div class="set-ctl"><input type="text" id="set-device"></div></div>
 
       <h2 class="sub"><svg class="sub-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v10.5m0 0L8 10.5m4 4.5l4-4.5"/><path d="M4 19.5h16"/></svg>Data</h2>
       <div id="acct-rows"></div>
-      <div class="setrow"><label>Logged so far</label><span class="set-value" id="set-logged">0 min</span></div>
-      <div class="setrow"><span class="row-main"><label>Import listening history</label><span class="row-sub">Endsong files from your Spotify privacy download</span></span><div class="set-ctl"><input type="file" id="import-files" accept=".json" multiple hidden><button class="btn small" id="import-run">Import</button></div></div>
+      <div class="setrow" title="Minutes counted toward your goal so far."><label>Logged so far</label><span class="set-value" id="set-logged">0 min</span></div>
+      <div class="setrow" title="Add minutes you already listened to outside the app."><span class="row-main"><label>Import listening history</label><span class="row-sub">Endsong files from your Spotify privacy download</span></span><div class="set-ctl"><input type="file" id="import-files" accept=".json" multiple hidden><button class="btn small" id="import-run">Import</button></div></div>
       <p class="hint import-hint" id="import-status"></p>
 
       <button class="adv-toggle" id="adv-toggle" aria-expanded="false"><span>Advanced</span><svg class="adv-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9.5L12 15.5l6-6"/></svg></button>
       <div id="adv-fold" class="hidden">
 
-      <div class="setrow stack"><label>Spotify Client ID</label><div><input type="text" id="set-client-id" autocomplete="off" spellcheck="false"></div></div>
-      <div class="setrow stack"><label>Redirect URI</label><div class="code-row"><code>http://127.0.0.1:8973/callback</code><button class="btn small copy" data-copy="http://127.0.0.1:8973/callback">Copy</button></div></div>
-      <div class="setrow stack"><label>Sign-in fallback</label><div><button class="text-action" id="set-fallback-toggle">Browser did not come back?</button><div id="set-fallback" class="hidden"><input type="text" id="set-paste" placeholder="http://127.0.0.1:8973/callback?code=..." autocomplete="off" spellcheck="false"><button class="btn small" id="set-paste-submit">Submit pasted address</button></div></div></div>
-      <div class="setrow"><label>Market</label><div class="set-ctl"><div class="csel" id="set-market"></div></div></div>
+      <div class="setrow stack" title="From your own free Spotify app. Search needs it, playback does not."><label>Spotify Client ID</label><div><input type="text" id="set-client-id" autocomplete="off" spellcheck="false"></div></div>
+      <div class="setrow stack" title="Paste this into your Spotify app settings, exactly as shown."><label>Redirect URI</label><div class="code-row"><code>http://127.0.0.1:8973/callback</code><button class="btn small copy" data-copy="http://127.0.0.1:8973/callback">Copy</button></div></div>
+      <div class="setrow stack" title="If the browser does not come back, paste the address it landed on."><label>Sign-in fallback</label><div><button class="text-action" id="set-fallback-toggle">Browser did not come back?</button><div id="set-fallback" class="hidden"><input type="text" id="set-paste" placeholder="http://127.0.0.1:8973/callback?code=..." autocomplete="off" spellcheck="false"><button class="btn small" id="set-paste-submit">Submit pasted address</button></div></div></div>
+      <div class="setrow" title="Your country code. Some songs are only in some countries."><label>Market</label><div class="set-ctl"><div class="csel" id="set-market"></div></div></div>
 
-      <div class="setrow"><label>Start jitter</label><div class="set-ctl qty"><input type="range" class="qty-slider" id="set-jitter" min="0" max="120" step="5" aria-label="Start jitter in minutes"><span class="qty-val" id="set-jitter-val"></span></div></div>
-      <div class="setrow"><label>Pause after you play</label><div class="set-ctl qty"><input type="range" class="qty-slider" id="set-afk" min="0" max="3600" step="60" aria-label="Pause after you play, in seconds"><span class="qty-val" id="set-afk-val"></span></div></div>
-      <div class="setrow stack"><label>Listening rhythm</label><div><button class="btn small" id="shuffle-rhythm">Shuffle my rhythm</button></div></div>
-      <div class="setrow"><label>Recommended limits</label><span class="set-value">240 a day, 1,100 a week</span></div>
+      <div class="setrow" title="How much the start time may wander, so nights do not look identical."><label>Start jitter</label><div class="set-ctl qty"><input type="range" class="qty-slider" id="set-jitter" min="0" max="120" step="5" aria-label="Start jitter in minutes"><span class="qty-val" id="set-jitter-val"></span></div></div>
+      <div class="setrow" title="After you play something yourself, how long the app waits before taking over again."><label>Pause after you play</label><div class="set-ctl qty"><input type="range" class="qty-slider" id="set-afk" min="0" max="3600" step="60" aria-label="Pause after you play, in seconds"><span class="qty-val" id="set-afk-val"></span></div></div>
+      <div class="setrow stack" title="A fresh pattern of active days and session lengths."><label>Listening rhythm</label><div><button class="btn small" id="shuffle-rhythm">Shuffle my rhythm</button></div></div>
+      <div class="setrow" title="A gentle daily and weekly ceiling. Going past it is your call."><label>Recommended limits</label><span class="set-value">240 a day, 1,100 a week</span></div>
 
-      <div class="setrow"><label>Already listened</label><div class="set-ctl qty"><input type="range" class="qty-slider" id="set-already" min="0" max="100000" step="500" aria-label="Already listened minutes"><span class="qty-val" id="set-already-val"></span></div></div>
+      <div class="setrow" title="Minutes you listened to before the app started counting."><label>Already listened</label><div class="set-ctl qty"><input type="range" class="qty-slider" id="set-already" min="0" max="100000" step="500" aria-label="Already listened minutes"><span class="qty-val" id="set-already-val"></span></div></div>
       <p class="set-note" id="set-already-note"></p>
-      <div class="setrow"><label>Setup</label><div class="set-ctl"><button class="btn small" id="run-setup">Run setup again</button></div></div>
+      <div class="setrow" title="Walk through sign-in and picks again. Nothing is erased."><label>Setup</label><div class="set-ctl"><button class="btn small" id="run-setup">Run setup again</button></div></div>
       </div>
       <input type="hidden" id="set-target">
       <p class="status-line" id="settings-status"></p>
     </section>
   </main>
+
 
   <nav class="tabs">
     <span class="tab-glider" id="tab-glider"></span>

@@ -36,11 +36,11 @@ pub const DEFAULT_SINK_TARGET: &str = "/dev/null";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum BackendKind {
-    /// librespot (Door 1): the app itself is the Spotify Connect device.
+    /// librespot: the app itself is the Spotify Connect device.
     /// No client ID, no developer app, no 5-user cap.
     #[default]
     Librespot,
-    /// Web API + rspotify (Door 2, increments 1-5): remote control of the
+    /// Web API + rspotify: remote control of the
     /// official Spotify app. Needs the user's own client ID (BYO).
     WebApi,
     /// Hybrid: librespot plays, the Web API
@@ -76,7 +76,7 @@ impl BackendKind {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LibrespotSettings {
     /// librespot cache directory (credentials.json + system/audio cache,
-    /// the same single-dir shape the Door 1 probe used). Lives under the
+    /// one directory for all of it). Lives under the
     /// app state dir unless overridden: this is the engine's one declared
     /// credential location for this backend. Never print its contents.
     pub cache_dir: PathBuf,

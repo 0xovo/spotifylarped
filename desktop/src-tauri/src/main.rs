@@ -15,7 +15,7 @@ use spotifylarped_engine::player::{
     playlist_from_tracks, AuthTokenRefresher, InterruptReason, PlayerConfig, SessionRunner,
     SessionState, TokenRefresher,
 };
-use spotifylarped_engine::scheduler::selection::{Pick, PicksOnlyLibrary};
+use spotifylarped_engine::scheduler::selection::{Pick, VecLibrary};
 use spotifylarped_engine::import::{parse_streaming_history, ImportedListening};
 use spotifylarped_engine::scheduler::{
     active_window, compute_plan, total_logged, ManualOffset, PlanStatus, PlayRecord, Rng,
@@ -32,6 +32,8 @@ use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+
+mod preview;
 use std::sync::{Arc, Mutex};
 use tauri::{AppHandle, Emitter, Manager, State};
 
@@ -91,11 +93,24 @@ pub struct GuiSettings {
     #[serde(default)]
     pub preview_cache: HashMap<String, Option<String>>,
     /// Spotify refused the top-tracks endpoint for this app once
-    /// (Personal/Development tier answers 403). Remembered so
+    /// (Development tier answers 403). Remembered so
     /// artist expansion goes straight to albums on every later
     /// flip instead of paying a refused round trip per artist.
     #[serde(default)]
     pub top_tracks_refused: bool,
+    /// Last track seen playing, ours or his. The player card shows
+    /// it when nothing is playing instead of vanishing, and it
+    /// survives a restart.
+    #[serde(default)]
+    pub last_played: Option<LastPlayed>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LastPlayed {
+    pub track_name: String,
+    pub artist: Option<String>,
+    pub image: Option<String>,
+    pub duration_ms: Option<u64>,
 }
 
 impl Default for GuiSettings {
@@ -120,6 +135,7 @@ impl Default for GuiSettings {
             listening_import: None,
             preview_cache: HashMap::new(),
             top_tracks_refused: false,
+        last_played: None,
         }
     }
 }
@@ -189,6 +205,7 @@ pub struct Backend {
     /// now instead of waiting out the AFK delay.
     force_start: Arc<AtomicBool>,
     expansion_cache: Arc<ExpansionCache>,
+    preview_player: preview::PreviewPlayer,
 }
 
 struct LoginChild {
@@ -361,6 +378,26 @@ pub struct SessionDto {
     pub label: String,
     pub detail: String,
     pub track_name: Option<String>,
+    #[serde(default)]
+    pub now_artist: Option<String>,
+    #[serde(default)]
+    pub now_image: Option<String>,
+    #[serde(default)]
+    pub now_progress_ms: Option<u64>,
+    #[serde(default)]
+    pub now_duration_ms: Option<u64>,
+    #[serde(default)]
+    pub now_device: Option<String>,
+    /// Last played track, filled by get_session from settings so
+    /// the player card still shows it on the Switch page.
+    #[serde(default)]
+    pub last_track_name: Option<String>,
+    #[serde(default)]
+    pub last_artist: Option<String>,
+    #[serde(default)]
+    pub last_image: Option<String>,
+    #[serde(default)]
+    pub last_duration_ms: Option<u64>,
     pub minutes_today: u32,
     pub cap_minutes: u32,
 }
@@ -373,6 +410,15 @@ impl Default for SessionDto {
             label: "Off".into(),
             detail: "Flip on when you go to bed or step away.".into(),
             track_name: None,
+            now_artist: None,
+            now_image: None,
+            now_progress_ms: None,
+            now_duration_ms: None,
+            now_device: None,
+            last_track_name: None,
+            last_artist: None,
+            last_image: None,
+            last_duration_ms: None,
             minutes_today: 0,
             cap_minutes: 240,
         }
@@ -573,6 +619,7 @@ fn test_dto(test: CatalogTest) -> TestDto {
 // portal leads and the old chain stays as the fallback. Callers still
 // never treat Ok as proof the tab is visible; the wizard keeps its
 // recovery actions on screen either way.
+#[cfg(target_os = "linux")]
 fn portal_open(url: &str) -> bool {
     let conn = match zbus::blocking::Connection::session() {
         Ok(c) => c,
@@ -589,6 +636,9 @@ fn portal_open(url: &str) -> bool {
     )
     .is_ok()
 }
+
+#[cfg(not(target_os = "linux"))]
+fn portal_open(_url: &str) -> bool { false }
 
 #[tauri::command]
 fn open_url(url: String) -> Result<(), String> {
@@ -1135,6 +1185,35 @@ fn cache_preview(
     })
 }
 
+/// Warm a preview clip into the on-disk cache. Download only, no
+/// audio device is touched, so warming can never freeze anything.
+#[tauri::command]
+async fn preview_warm(state: State<'_, Backend>, track_id: String, url: String) -> Result<(), String> {
+    preview::fetch_clip(&state.state_dir, &track_id, &url).await?;
+    Ok(())
+}
+
+/// Play a preview natively. The webview never sees the audio: its
+/// media pipeline froze the desktop twice. Returns clip length ms.
+#[tauri::command]
+async fn preview_play(
+    state: State<'_, Backend>,
+    track_id: String,
+    url: String,
+) -> Result<u64, String> {
+    let generation = state.preview_player.gate.begin(&track_id);
+    let bytes = preview::fetch_clip(&state.state_dir, &track_id, &url).await?;
+    if !state.preview_player.gate.is_current(generation, &track_id) {
+        return Err("superseded".into());
+    }
+    state.preview_player.play_bytes(bytes)
+}
+
+#[tauri::command]
+fn preview_stop(state: State<'_, Backend>) {
+    state.preview_player.stop();
+}
+
 // ---------- plan ----------
 
 #[derive(Debug, Clone, Serialize)]
@@ -1550,8 +1629,8 @@ async fn save_settings(state: State<'_, Backend>, dto: SettingsDto) -> Result<Se
         }
     };
     let before = state.settings();
-    let engine_baked_changed = before.device_name != device_name
-        || before.volume_percent != dto.volume_percent.min(100);
+    let device_changed = before.device_name != device_name;
+    let volume_changed = before.volume_percent != dto.volume_percent.min(100);
     state.update_settings(|s| {
         s.theme = dto.theme.clone();
         s.device_name = device_name.clone();
@@ -1569,12 +1648,24 @@ async fn save_settings(state: State<'_, Backend>, dto: SettingsDto) -> Result<Se
             s.already_listened_year = active_window(today).0.year();
         }
     })?;
-    // Device name and volume are baked into the engine at connect
-    // time. Only those two force a reconnect; autosave writes on
-    // every control change and must not drop a live engine (a second
-    // session on the same account would displace the playing one).
-    if engine_baked_changed {
+    // The device name is baked into the engine at connect time and
+    // forces a reconnect. Volume is not: it applies to the live
+    // engine at once, so a change mid-session is heard now and a
+    // change while idle is the level the next session starts at.
+    // Autosave writes on every control change and must not drop a
+    // live engine for anything else (a second session on the same
+    // account would displace the playing one).
+    if device_changed {
         *state.engine.lock().await = None;
+    } else if volume_changed {
+        let engine = state.engine.lock().await.clone();
+        if let Some(engine) = engine {
+            let pct = dto.volume_percent.min(100);
+            match engine.set_volume(pct, None).await {
+                Ok(()) => eprintln!("settings: volume {pct}% applied to live engine"),
+                Err(e) => eprintln!("settings: live volume apply failed: {e}"),
+            }
+        }
     }
     Ok(settings_dto(&state))
 }
@@ -1801,6 +1892,33 @@ impl TokenRefresher for AnyRefresher {
 
 // The cap a session runs against is the plan's per-day budget, not
 // a fixed number: the Switch readout divides minutes today by this.
+/// Where now sits against the active-hours window. The window may
+/// cross midnight (20:00 for 480 minutes ends 04:00): 02:00 is
+/// inside it with 120 minutes left, 05:00 is before it.
+#[derive(Debug, PartialEq, Eq)]
+enum WindowState {
+    Inside { remaining_minutes: u32 },
+    Before { wait_minutes: u32 },
+}
+
+fn window_state(now_minute: u32, start_minute: u32, window_minutes: u32) -> WindowState {
+    if window_minutes == 0 || window_minutes >= 1440 {
+        return WindowState::Inside {
+            remaining_minutes: window_minutes.max(1440),
+        };
+    }
+    let rel = (now_minute % 1440 + 1440 - (start_minute % 1440)) % 1440;
+    if rel < window_minutes {
+        WindowState::Inside {
+            remaining_minutes: window_minutes - rel,
+        }
+    } else {
+        WindowState::Before {
+            wait_minutes: 1440 - rel,
+        }
+    }
+}
+
 fn session_cap(backend: &Backend) -> u32 {
     // What today can actually hold: pace clamped to the active
     // window, never the raw pace the window cannot fit.
@@ -1843,8 +1961,14 @@ fn halt_dto(e: &EngineError, backend: &Backend) -> SessionDto {
         label,
         detail,
         track_name: None,
+        now_artist: None,
+        now_image: None,
+        now_progress_ms: None,
+        now_duration_ms: None,
+        now_device: None,
         minutes_today: backend.minutes_today(),
         cap_minutes: session_cap(backend),
+    ..Default::default()
     }
 }
 
@@ -1855,8 +1979,14 @@ fn off_dto(backend: &Backend, detail: &str) -> SessionDto {
         label: "Off".into(),
         detail: detail.into(),
         track_name: None,
+        now_artist: None,
+        now_image: None,
+        now_progress_ms: None,
+        now_duration_ms: None,
+        now_device: None,
         minutes_today: backend.minutes_today(),
         cap_minutes: session_cap(backend),
+    ..Default::default()
     }
 }
 
@@ -1911,6 +2041,34 @@ struct ExpansionOutcome {
     reasons: Vec<&'static str>,
     cached: usize,
     fetched: usize,
+}
+
+/// The real library list for the mix slot: liked songs first. A
+/// Search login from before the library scope existed is refused
+/// there, so most-played tracks (already authorized) stand in
+/// until the next Search sign-in. Neither answering means no mix,
+/// said plainly in the journal, never faked.
+async fn fetch_library<E: SpotifyEngine>(
+    engine: &E,
+) -> (Vec<spotifylarped_engine::Track>, &'static str) {
+    match engine.library_tracks(50).await {
+        Ok(tracks) if !tracks.is_empty() => (tracks, "liked songs"),
+        Ok(_) => match engine.top_tracks(50).await {
+            Ok(tracks) if !tracks.is_empty() => (tracks, "most played"),
+            _ => (Vec::new(), "none"),
+        },
+        Err(e) => {
+            eprintln!("session: liked songs unavailable ({e}), trying most played");
+            match engine.top_tracks(50).await {
+                Ok(tracks) if !tracks.is_empty() => (tracks, "most played"),
+                Err(e2) => {
+                    eprintln!("session: most played unavailable too ({e2}), no library mix");
+                    (Vec::new(), "none")
+                }
+                _ => (Vec::new(), "none"),
+            }
+        }
+    }
 }
 
 /// Expand picks into tracks: artists become their top tracks (or
@@ -2037,7 +2195,13 @@ async fn expand_picks<E: SpotifyEngine + 'static>(
     for (i, pick) in picks_dto.iter().enumerate() {
         match results[i].take().expect("every pick resolved") {
             Ok(tracks) => {
-                for t in tracks {
+                for mut t in tracks {
+                    // Album track lists carry no cover of their own;
+                    // the album pick's art is the cover. Without this
+                    // the player showed the app logo for album songs.
+                    if t.image_url.is_none() && pick.kind == "album" {
+                        t.image_url = pick.image_url.clone();
+                    }
                     picks.push(Pick::new(t, ranks[i]));
                 }
             }
@@ -2086,12 +2250,25 @@ async fn switch_on(app: AppHandle, state: State<'_, Backend>) -> Result<SessionD
     // a 208,000-minute goal paced at 1,005 min/day against a
     // 480-minute window built a 255-track day that could never
     // play out. Advisory caps stay advisory; this is physics.
-    let window_minutes = state.settings().window_minutes;
-    let window_cap = if window_minutes > 0 {
-        window_minutes
-    } else {
-        u32::MAX
+    let settings_now = state.settings();
+    let now_local = chrono::Local::now();
+    let now_minute = now_local.hour() * 60 + now_local.minute();
+    let win = window_state(
+        now_minute,
+        settings_now.window_start_minute,
+        settings_now.window_minutes,
+    );
+    // Inside the window the playlist may only hold what is left of
+    // it; before the window it is built for the full window and
+    // waits for the start (Start anyway overrides the wait).
+    let (window_cap, wait_minutes) = match win {
+        WindowState::Inside { remaining_minutes } => (remaining_minutes, 0),
+        WindowState::Before { wait_minutes } => {
+            (settings_now.window_minutes.max(1), wait_minutes)
+        }
     };
+    let window_end = std::time::Instant::now()
+        + std::time::Duration::from_secs((wait_minutes + window_cap) as u64 * 60);
     let minutes_at_flip = state.minutes_today();
     let budget = pace_minutes
         .min(window_cap)
@@ -2128,8 +2305,14 @@ async fn switch_on(app: AppHandle, state: State<'_, Backend>) -> Result<SessionD
         label: "Starting".into(),
         detail: "Loading your picks.".into(),
         track_name: None,
+        now_artist: None,
+        now_image: None,
+        now_progress_ms: None,
+        now_duration_ms: None,
+        now_device: None,
         minutes_today: minutes_at_flip,
         cap_minutes: day_total,
+    ..Default::default()
     };
     *state.session.lock().unwrap() = starting.clone();
     let _ = app.emit("session-status", starting);
@@ -2138,6 +2321,18 @@ async fn switch_on(app: AppHandle, state: State<'_, Backend>) -> Result<SessionD
     // Expansion runs on its own thread: the engine trait's futures
     // carry no Send bound, and this command's future must be Send.
     // The oneshot carries only the finished outcome back.
+    let (lib_tx, lib_rx) = tokio::sync::oneshot::channel();
+    {
+        let engine = engine.clone();
+        std::thread::spawn(move || {
+            let rt = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .expect("library runtime");
+            let library = rt.block_on(fetch_library(&*engine));
+            let _ = lib_tx.send(library);
+        });
+    }
     let outcome = {
         let (tx, rx) = tokio::sync::oneshot::channel();
         let engine = engine.clone();
@@ -2155,6 +2350,7 @@ async fn switch_on(app: AppHandle, state: State<'_, Backend>) -> Result<SessionD
         rx.await
             .map_err(|_| "pick expansion stopped unexpectedly".to_string())?
     };
+    let (library_tracks, library_source) = lib_rx.await.unwrap_or_default();
     eprintln!(
         "session: expansion took {}ms ({} cached, {} fetched)",
         expand_started.elapsed().as_millis(),
@@ -2198,15 +2394,34 @@ async fn switch_on(app: AppHandle, state: State<'_, Backend>) -> Result<SessionD
     let now_abs = today.num_days_from_ce() as i64 * 1440
         + now.hour() as i64 * 60
         + now.minute() as i64;
+    // Library tracks that are also picks would count as picks in
+    // selection; drop the overlap so the mix share is real.
+    let pick_ids: std::collections::HashSet<&str> =
+        picks.iter().map(|p| p.track.id.as_str()).collect();
+    let library_tracks: Vec<_> = library_tracks
+        .into_iter()
+        .filter(|t| !pick_ids.contains(t.id.as_str()))
+        .collect();
     let tracks = spotifylarped_engine::scheduler::selection::select_day_playlist_at(
         &picks,
-        &PicksOnlyLibrary,
+        &VecLibrary(library_tracks),
         budget,
         &history,
         today,
         &cfg,
         &mut rng,
         now_abs,
+    );
+    let library_in_playlist = tracks
+        .iter()
+        .filter(|t| !pick_ids.contains(t.id.as_str()))
+        .count();
+    eprintln!(
+        "session: library mix {} of {} tracks from {} (set {}%)",
+        library_in_playlist,
+        tracks.len(),
+        library_source,
+        (s.library_mix_ratio * 100.0).round() as u32
     );
     if tracks.is_empty() {
         let rest = spotifylarped_engine::scheduler::selection::empty_playlist_reason(
@@ -2234,9 +2449,9 @@ async fn switch_on(app: AppHandle, state: State<'_, Backend>) -> Result<SessionD
             expansion_reasons.join("; ")
         ))
     };
-    let names: HashMap<String, String> = tracks
+    let names: HashMap<String, (String, String, Option<String>, u64)> = tracks
         .iter()
-        .map(|t| (t.id.clone(), t.name.clone()))
+        .map(|t| (t.id.clone(), (t.name.clone(), t.artists.join(", "), t.image_url.clone(), t.duration_ms)))
         .collect();
     let playlist = playlist_from_tracks(&tracks);
 
@@ -2253,6 +2468,7 @@ async fn switch_on(app: AppHandle, state: State<'_, Backend>) -> Result<SessionD
         // sees in Spotify. A foreign track playing in it is him
         // remote-controlling us; the runner yields to it.
         own_device_exclusive: true,
+        start_volume_percent: Some(s.volume_percent),
         ..PlayerConfig::default()
     };
 
@@ -2264,17 +2480,41 @@ async fn switch_on(app: AppHandle, state: State<'_, Backend>) -> Result<SessionD
         expansion_failed
     );
     // Honest from the first frame: starting, not listening. Green is
-    // earned when a track is observed actually playing.
+    // earned when a track is observed actually playing. Outside the
+    // active hours the session is armed and waiting, and says when.
+    let start_clock = format!(
+        "{:02}:{:02}",
+        (s.window_start_minute % 1440) / 60,
+        s.window_start_minute % 60
+    );
     let dto = SessionDto {
         on: true,
-        state: "starting".into(),
-        label: "Starting".into(),
-        detail: expansion_note
-            .clone()
-            .unwrap_or_else(|| "Loading your first track.".into()),
+        state: if wait_minutes > 0 {
+            "waiting".into()
+        } else {
+            "starting".into()
+        },
+        label: if wait_minutes > 0 {
+            "Waiting".into()
+        } else {
+            "Starting".into()
+        },
+        detail: if wait_minutes > 0 {
+            format!("Active hours start at {start_clock}. Start anyway plays now.")
+        } else {
+            expansion_note
+                .clone()
+                .unwrap_or_else(|| "Loading your first track.".into())
+        },
         track_name: None,
+        now_artist: None,
+        now_image: None,
+        now_progress_ms: None,
+        now_duration_ms: None,
+        now_device: None,
         minutes_today: state.minutes_today(),
         cap_minutes: day_total,
+    ..Default::default()
     };
     *state.session.lock().unwrap() = dto.clone();
     let cancel = state.session_cancel.clone();
@@ -2298,6 +2538,9 @@ async fn switch_on(app: AppHandle, state: State<'_, Backend>) -> Result<SessionD
             now.hour() * 60 + now.minute(),
             day_total,
             expansion_note,
+            wait_minutes,
+            start_clock,
+            window_end,
         ));
     });
     Ok(dto)
@@ -2318,8 +2561,14 @@ fn session_dto(
         label: label.into(),
         detail,
         track_name,
+        now_artist: None,
+        now_image: None,
+        now_progress_ms: None,
+        now_duration_ms: None,
+        now_device: None,
         minutes_today: backend.minutes_today(),
         cap_minutes,
+        ..Default::default()
     }
 }
 
@@ -2374,12 +2623,15 @@ async fn run_session(
     refresher: AnyRefresher,
     pcfg: PlayerConfig,
     playlist: Vec<spotifylarped_engine::player::PlannedTrack>,
-    names: HashMap<String, String>,
+    names: HashMap<String, (String, String, Option<String>, u64)>,
     cancel: Arc<AtomicBool>,
     today: chrono::NaiveDate,
     window_start_minute: u32,
     cap_minutes: u32,
     expansion_note: Option<String>,
+    wait_minutes: u32,
+    start_clock: String,
+    window_end: std::time::Instant,
 ) {
     let backend = app.state::<Backend>();
     let last_emitted = Mutex::new(String::new());
@@ -2401,6 +2653,41 @@ async fn run_session(
         let _ = app.emit("session-status", dto);
     };
     let afk_secs = pcfg.afk_resume_delay_secs;
+    // Active hours: armed before the window means waiting for it.
+    // Start anyway (force flag) plays now; flip off ends the wait.
+    if wait_minutes > 0 {
+        eprintln!(
+            "session: outside active hours, waiting {wait_minutes} min for {start_clock}"
+        );
+        emit(session_dto(
+            &backend,
+            true,
+            "waiting",
+            "Waiting",
+            format!("Active hours start at {start_clock}. Start anyway plays now."),
+            None,
+            cap_minutes,
+        ));
+        let wait_until = std::time::Instant::now()
+            + std::time::Duration::from_secs(wait_minutes as u64 * 60);
+        loop {
+            if backend.session_gen.load(Ordering::SeqCst) != session_gen
+                || cancel.load(Ordering::SeqCst)
+            {
+                eprintln!("session: wait ended by flip off");
+                return;
+            }
+            if backend.force_start.swap(false, Ordering::SeqCst) {
+                eprintln!("session: start anyway during active-hours wait");
+                break;
+            }
+            if std::time::Instant::now() >= wait_until {
+                eprintln!("session: active hours reached, starting");
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+        }
+    }
     let started = std::time::Instant::now();
     let mut runner = SessionRunner::new(&*engine, pcfg, playlist, Some(&refresher));
     // Device name behind the current yield, resolved once per episode.
@@ -2446,6 +2733,16 @@ async fn run_session(
             }
             return;
         }
+        if std::time::Instant::now() >= window_end {
+            // The window closed under a yield or a long pause: the
+            // playlist budget already fits inside it, so reaching
+            // here means time ran past the end some other way.
+            eprintln!("session: active hours over, pausing and ending session");
+            backend.force_start.store(false, Ordering::SeqCst);
+            let _ = engine.pause(None).await;
+            emit(off_dto(&backend, "Active hours are over. Flip on again tonight."));
+            return;
+        }
         if cancel.load(Ordering::SeqCst) {
             eprintln!("session: flip off, pausing and ending session");
             backend.force_start.store(false, Ordering::SeqCst);
@@ -2486,14 +2783,10 @@ async fn run_session(
                         cap_minutes,
                     ));
                 } else if runner.observed_playing() {
-                    let track_name = engine
-                        .current_playback()
-                        .await
-                        .ok()
-                        .flatten()
-                        .and_then(|pb| pb.track_id)
-                        .and_then(|id| names.get(&id).cloned());
-                    emit(session_dto(
+                    let pb = engine.current_playback().await.ok().flatten();
+                    let meta = pb.as_ref().and_then(|pb| pb.track_id.as_ref())
+                        .and_then(|id| names.get(id).cloned());
+                    let mut dto = session_dto(
                         &backend,
                         true,
                         "playing",
@@ -2501,9 +2794,16 @@ async fn run_session(
                         expansion_note.clone().unwrap_or_else(|| {
                             format!("{} of {} min today.", backend.minutes_today(), cap_minutes)
                         }),
-                        track_name,
+                        meta.as_ref().map(|m| m.0.clone()),
                         cap_minutes,
-                    ));
+                    );
+                    if let Some(m) = meta {
+                        dto.now_artist = Some(m.1);
+                        dto.now_image = m.2;
+                        dto.now_duration_ms = Some(m.3);
+                    }
+                    dto.now_progress_ms = pb.and_then(|pb| pb.progress_ms);
+                    emit(dto);
                 } else {
                     emit(session_dto(
                         &backend,
@@ -2703,7 +3003,13 @@ async fn interrupted_dto(
     let device_name = evidence_device_name.as_deref().or(device_name);
     let (state, label, detail) =
         interrupted_wording(reason, evidence, device_name, wait_mins, afk_mins);
-    session_dto(backend, true, state, label, detail, None, cap_minutes)
+    let mut dto = session_dto(
+        backend, true, state, label, detail,
+        evidence.and_then(|e| e.track_name.clone()), cap_minutes,
+    );
+    dto.now_device = device_name.map(|n| n.to_string());
+    dto.now_progress_ms = evidence.and_then(|e| e.progress_ms);
+    dto
 }
 
 #[tauri::command]
@@ -2739,6 +3045,28 @@ fn switch_start_anyway(state: State<'_, Backend>) -> SessionDto {
 fn get_session(state: State<'_, Backend>) -> SessionDto {
     let mut dto = state.session.lock().unwrap().clone();
     dto.minutes_today = state.minutes_today();
+    if let Some(name) = dto.track_name.clone() {
+        let changed = state
+            .settings()
+            .last_played
+            .map(|l| l.track_name != name)
+            .unwrap_or(true);
+        if changed {
+            let last = LastPlayed {
+                track_name: name,
+                artist: dto.now_artist.clone(),
+                image: dto.now_image.clone(),
+                duration_ms: dto.now_duration_ms,
+            };
+            let _ = state.update_settings(|s| s.last_played = Some(last));
+        }
+    }
+    if let Some(last) = state.settings().last_played {
+        dto.last_track_name = Some(last.track_name);
+        dto.last_artist = last.artist;
+        dto.last_image = last.image;
+        dto.last_duration_ms = last.duration_ms;
+    }
     dto
 }
 
@@ -2768,6 +3096,14 @@ fn run_librespot_login_child() {
 }
 
 fn main() {
+    // WebKitGTK DMA-BUF rendering thrashes on some NVIDIA setups and
+    // makes the whole desktop feel laggy, mouse included, while CPU
+    // and RAM look innocent. The shared-memory path is plenty for
+    // this small window. Respect an explicit user setting.
+    #[cfg(target_os = "linux")]
+    if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {
+        std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
+    }
     if std::env::args().any(|a| a == "--librespot-login") {
         run_librespot_login_child();
         return;
@@ -2796,6 +3132,7 @@ fn main() {
         session_gen: Arc::new(AtomicU64::new(0)),
         force_start: Arc::new(AtomicBool::new(false)),
         expansion_cache: Arc::new(Mutex::new(HashMap::new())),
+        preview_player: preview::PreviewPlayer::default(),
     };
 
     tauri::Builder::default()
@@ -2859,6 +3196,9 @@ fn main() {
             save_picks,
             get_preview_cache,
             cache_preview,
+            preview_warm,
+            preview_play,
+            preview_stop,
             get_plan,
             set_target,
             get_settings,
@@ -3047,5 +3387,138 @@ mod expansion_tests {
             vec!["Spotify will not serve that endpoint for this app"]
         );
         assert_eq!(out.picks.len(), 5 + 8 * 2);
+    }
+
+    #[test]
+    fn active_hours_window_crosses_midnight() {
+        // The shipped shape: 20:00 for 480 minutes, ends 04:00.
+        let inside = |m: u32| window_state(m, 20 * 60, 480);
+        assert_eq!(
+            inside(20 * 60),
+            WindowState::Inside { remaining_minutes: 480 }
+        );
+        assert_eq!(
+            inside(23 * 60),
+            WindowState::Inside { remaining_minutes: 300 }
+        );
+        assert_eq!(
+            inside(2 * 60),
+            WindowState::Inside { remaining_minutes: 120 }
+        );
+        assert_eq!(
+            inside(3 * 60 + 59),
+            WindowState::Inside { remaining_minutes: 1 }
+        );
+        assert_eq!(
+            inside(4 * 60),
+            WindowState::Before { wait_minutes: 960 }
+        );
+        assert_eq!(
+            inside(19 * 60),
+            WindowState::Before { wait_minutes: 60 }
+        );
+        // A plain daytime window behaves the same way.
+        assert_eq!(
+            window_state(10 * 60, 9 * 60, 120),
+            WindowState::Inside { remaining_minutes: 60 }
+        );
+        assert_eq!(
+            window_state(8 * 60, 9 * 60, 120),
+            WindowState::Before { wait_minutes: 60 }
+        );
+    }
+
+    struct LibraryFake {
+        library: Result<Vec<spotifylarped_engine::Track>, &'static str>,
+        top: Vec<spotifylarped_engine::Track>,
+    }
+
+    impl SpotifyEngine for LibraryFake {
+        fn backend_name(&self) -> &str {
+            "library-fake"
+        }
+        async fn search_artists(
+            &self,
+            _q: &str,
+            _l: u32,
+            _o: u32,
+        ) -> Result<SearchPage<Artist>, EngineError> {
+            Err(EngineError::Unsupported("fake".into()))
+        }
+        async fn search_tracks(
+            &self,
+            _q: &str,
+            _l: u32,
+            _o: u32,
+        ) -> Result<SearchPage<spotifylarped_engine::Track>, EngineError> {
+            Err(EngineError::Unsupported("fake".into()))
+        }
+        async fn search_albums(
+            &self,
+            _q: &str,
+            _l: u32,
+            _o: u32,
+        ) -> Result<SearchPage<Album>, EngineError> {
+            Err(EngineError::Unsupported("fake".into()))
+        }
+        async fn artist_top_tracks(
+            &self,
+            _a: &str,
+            _m: &str,
+        ) -> Result<Vec<spotifylarped_engine::Track>, EngineError> {
+            Err(EngineError::Unsupported("fake".into()))
+        }
+        async fn album_tracks(
+            &self,
+            _a: &str,
+            _l: u32,
+            _o: u32,
+        ) -> Result<SearchPage<spotifylarped_engine::Track>, EngineError> {
+            Err(EngineError::Unsupported("fake".into()))
+        }
+        async fn library_tracks(
+            &self,
+            _l: u32,
+        ) -> Result<Vec<spotifylarped_engine::Track>, EngineError> {
+            self.library
+                .clone()
+                .map_err(|e| EngineError::Api { status: 403, body: e.into(), retry_after_secs: None })
+        }
+        async fn top_tracks(
+            &self,
+            _l: u32,
+        ) -> Result<Vec<spotifylarped_engine::Track>, EngineError> {
+            Ok(self.top.clone())
+        }
+    }
+
+    #[tokio::test]
+    async fn library_mix_source_falls_back_honestly() {
+        let liked = vec![SlowEngine::track("liked1")];
+        let top = vec![SlowEngine::track("top1"), SlowEngine::track("top2")];
+        // Liked songs answer: they are the mix source.
+        let (tracks, source) = fetch_library(&LibraryFake {
+            library: Ok(liked.clone()),
+            top: top.clone(),
+        })
+        .await;
+        assert_eq!(source, "liked songs");
+        assert_eq!(tracks.len(), 1);
+        // Old login without the library scope: most played stand in.
+        let (tracks, source) = fetch_library(&LibraryFake {
+            library: Err("insufficient scope"),
+            top: top.clone(),
+        })
+        .await;
+        assert_eq!(source, "most played");
+        assert_eq!(tracks.len(), 2);
+        // Nothing answers: no mix, and the source says so.
+        let (tracks, source) = fetch_library(&LibraryFake {
+            library: Err("insufficient scope"),
+            top: Vec::new(),
+        })
+        .await;
+        assert_eq!(source, "none");
+        assert!(tracks.is_empty());
     }
 }

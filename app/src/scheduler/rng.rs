@@ -2,7 +2,7 @@
 //! everywhere, so generated calendars and playlists are reproducible in
 //! tests and stable across restarts for a given seed.
 //!
-//! Increment 5 adds distribution samplers for the listening-habits
+//! Distribution samplers for the listening-habits
 //! research (the listening-habits research §7): session lengths are Weibull or
 //! log-normal [S family choice], per-track skip probability is Beta
 //! [E concentration], start hours are categorical over the daily wave.

@@ -1,7 +1,7 @@
 //! Hybrid composition: librespot plays, the Web API picks.
 //!
-//! Door 1 proved playback and login are best on
-//! librespot, and proved just as thoroughly that artist/album search
+//! Playback and login work best on
+//! librespot. Artist and album search, though,
 //! cannot be had on the librespot session by any honest route
 //! (context-resolve is track-only; the login5 token is 429-saturated
 //! against the Web API; searchview answers 400; the web-player route
@@ -10,7 +10,7 @@
 //! client ID. Hybrid composes the two behind the same trait seam:
 //!
 //! - search_artists / search_albums / artist_top_tracks / album_tracks
-//!   -> the Web API backend (rspotify + PKCE + keyring, earlier version)
+//!   -> the Web API backend (rspotify + PKCE + keyring)
 //! - search_tracks -> librespot (context-resolve)
 //! - every PlaybackEngine method -> librespot
 //!
@@ -280,6 +280,11 @@ where
             .await
     }
 
+    async fn library_tracks(&self, limit: u32) -> Result<Vec<Track>> {
+        self.with_catalog_policy(|c| async move { c.library_tracks(limit).await })
+            .await
+    }
+
     fn top_tracks_refused(&self) -> bool {
         self.catalog_engine()
             .map(|c| c.top_tracks_refused())
@@ -327,6 +332,35 @@ where
 
     async fn transfer_playback(&self, device_id: &str, force_play: bool) -> Result<()> {
         self.playback.transfer_playback(device_id, force_play).await
+    }
+
+    /// The librespot side only ever sees its own device and refuses
+    /// transfers to any other, so handing his song back to his
+    /// phone/desktop/web goes through the catalog side's Web API
+    /// device list and transfer endpoint. No catalog login means
+    /// no visible target: Ok(None), the plain yield stands.
+    async fn hand_back_playback(
+        &self,
+        own_device_id: Option<&str>,
+    ) -> Result<Option<crate::engine::Device>> {
+        let devices = match self
+            .with_catalog_policy(|catalog| catalog.devices())
+            .await
+        {
+            Ok(devices) => devices,
+            Err(err) => {
+                eprintln!("session: hand-back device list unavailable: {err}");
+                return Ok(None);
+            }
+        };
+        let Some(target) = crate::engine::pick_hand_back_device(&devices, own_device_id) else {
+            return Ok(None);
+        };
+        let target = target.clone();
+        let id = target.id.clone().unwrap();
+        self.with_catalog_policy(|catalog| catalog.transfer_playback(&id, true))
+            .await?;
+        Ok(Some(target))
     }
 
     async fn current_playback(&self) -> Result<Option<PlaybackState>> {

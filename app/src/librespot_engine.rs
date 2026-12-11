@@ -24,7 +24,7 @@
 //! - The queue is still ours. The runner's model (play the first
 //!   track, feed the rest through `enqueue`) maps onto batch
 //!   contexts: `play` loads the tracks it was given as one Spirc
-//!   context, enqueued tracks wait in the internal queue, and when a
+//!   context, enqueued tracks wait in the playback queue, and when a
 //!   context ends the next batch loads as a fresh context. Spirc
 //!   advances inside a context and reports every track; the batch
 //!   boundary is the only seam, and it looks like any track change.
@@ -199,7 +199,7 @@ pub fn track_id_from_uri(uri: &str) -> Option<String> {
         .map(str::to_string)
 }
 
-/// The internal playback queue: the backend's half of the runner's
+/// The playback queue: the backend's half of the runner's
 /// feed-ahead model. Pure and unit-tested; the event task and the trait
 /// methods share one instance behind a mutex.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -273,7 +273,7 @@ impl TrackQueue {
 struct Shared {
     queue: TrackQueue,
     /// True when Spirc is playing a context URI we did not resolve to
-    /// a local track list; the internal queue does not mirror it.
+    /// a local track list; the playback queue does not mirror it.
     context_mode: bool,
     /// Queue index where the current Spirc context started, and the
     /// exclusive index it covers up to. Enqueued tracks beyond
@@ -988,7 +988,7 @@ impl SpotifyEngine for LibrespotEngine {
         _offset: u32,
     ) -> Result<SearchPage<Artist>> {
         Err(EngineError::Unsupported(
-            "librespot backend: artist search does not exist on the session's internal              channels (context-resolve returns tracks only); select the Web API backend              for artist search"
+            "librespot backend: artist search does not exist on the session's private              channels (context-resolve returns tracks only); select the Web API backend              for artist search"
                 .into(),
         ))
     }
@@ -1004,7 +1004,7 @@ impl SpotifyEngine for LibrespotEngine {
 
     async fn artist_top_tracks(&self, _artist_id: &str, _market: &str) -> Result<Vec<Track>> {
         Err(EngineError::Unsupported(
-            "librespot backend: artist top tracks do not exist on the session's internal channels; select the Web API backend (or hybrid mode) for artist detail"
+            "librespot backend: artist top tracks do not exist on the session's private channels; select the Web API backend (or hybrid mode) for artist detail"
                 .into(),
         ))
     }
@@ -1016,7 +1016,7 @@ impl SpotifyEngine for LibrespotEngine {
         _offset: u32,
     ) -> Result<SearchPage<Track>> {
         Err(EngineError::Unsupported(
-            "librespot backend: album track lists do not exist on the session's internal channels; select the Web API backend (or hybrid mode) for album detail"
+            "librespot backend: album track lists do not exist on the session's private channels; select the Web API backend (or hybrid mode) for album detail"
                 .into(),
         ))
     }
@@ -1028,7 +1028,7 @@ impl SpotifyEngine for LibrespotEngine {
         _offset: u32,
     ) -> Result<SearchPage<Album>> {
         Err(EngineError::Unsupported(
-            "librespot backend: album search does not exist on the session's internal              channels (context-resolve returns tracks only); select the Web API backend              for album search"
+            "librespot backend: album search does not exist on the session's private              channels (context-resolve returns tracks only); select the Web API backend              for album search"
                 .into(),
         ))
     }

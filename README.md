@@ -9,7 +9,7 @@
     <img src="https://img.shields.io/badge/status-totally%20listening-1ED760?style=flat-square" alt="totally listening" />
   </p>
 
-  <img src="assets/splash.svg" alt="The masked logo, waking up" width="180" />
+  <img src="assets/walkthrough.gif" alt="Flip the switch, the mask drops, it is totally listening" width="336" />
 </div>
 
 ---
@@ -67,8 +67,8 @@ The scheduler works to recommended limits. They are guides the app warns about, 
 | Daily target | 60-180 min/day |
 | Recommended daily limit | 240 min/day |
 | Recommended weekly limit | 1,100 min/week |
-| Session length | 35-95 min |
-| Rest cadence | Silent days every week |
+| Session length | One active-hours window a night |
+| Rest cadence | Days off are on you; the plan math assumes them |
 | Track order | Weighted shuffle, not a fixed loop |
 
 If your goal needs more than the recommended limits, the plan screen says so and the app runs it anyway. Going past them is your call, and the warning section below is the part to read first. Missed days roll forward into the same math.
@@ -86,11 +86,7 @@ This is a joke app, not a stealth tool:
 
 ## Install
 
-Grab the build for your platform from the Releases page:
-
-- **Windows**: `.msi` installer
-- **macOS**: `.dmg`
-- **Linux**: `.AppImage` or `.deb`
+No published releases yet. Tagged builds produce `.msi` (Windows), `.dmg` (macOS), and `.AppImage` / `.deb` (Linux) bundles in CI; until the first release, build from source below.
 
 First run is a four-step setup: make a free Spotify developer app (the wizard has copy buttons for every field), paste your client ID, pass the test login, then sign in to playback. After that it is just the switch.
 
@@ -109,10 +105,9 @@ cd desktop && cargo tauri build              # the app
 - `app/` the engine: auth, search, the scheduler, playback, all the rules. It has no UI and a pile of tests.
 - `desktop/` the Tauri shell: a wizard, the picks, the plan, the switch, settings.
 - `assets/` the logo, the banner, the animated splash.
-- `probe/` the small proof program that checked librespot playback worked before any of this was built on it. Kept for reference.
 
 ## Contributing
 
-Enable the repo guard hooks once after cloning: `git config core.hooksPath .githooks`. They stop internal files from being committed or pushed; the list lives in `tools/blocked-files.txt`.
+Run `git config core.hooksPath .githooks` after cloning.
 
 Issues and pull requests welcome. Keep them focused, keep it cross-platform, and do not add anything that scrapes credentials or spoofs clients. MIT licensed.

@@ -102,6 +102,12 @@ pub struct SessionRunner<'a, E: PlaybackEngine, R: TokenRefresher> {
     /// observed playing yet: an inter-track gap, not a pause. The
     /// caller shows Loading for this, never Paused.
     observed_loading: bool,
+    /// Start volume already applied for this session.
+    volume_applied: bool,
+    /// Foreign track we already handed back to his device once.
+    /// If he deliberately transfers that same track back onto our
+    /// device, that is his choice: never bounce it again.
+    handed_back_track: Option<String>,
 }
 
 /// Evidence for one foreign snapshot, names included so the UI can
@@ -149,6 +155,8 @@ impl<'a, E: PlaybackEngine, R: TokenRefresher> SessionRunner<'a, E, R> {
             foreign_stopped_at_secs: None,
             rapid_ends: 0,
             observed_loading: false,
+            volume_applied: false,
+            handed_back_track: None,
         }
     }
 
@@ -267,6 +275,8 @@ impl<'a, E: PlaybackEngine, R: TokenRefresher> SessionRunner<'a, E, R> {
         match foreign {
             Some(pb) if pb.is_playing && stale_secs.is_none() => {
                 let source = self.yield_source(pb);
+                let pb_owned = pb.clone();
+                self.maybe_hand_back(&pb_owned, source, now_secs).await;
                 if self.foreign_stopped_at_secs.is_some()
                     || self
                         .last_foreign
@@ -329,6 +339,49 @@ impl<'a, E: PlaybackEngine, R: TokenRefresher> SessionRunner<'a, E, R> {
                 YieldSource::ForeignOnOurDevice
             }
             _ => YieldSource::ForeignElsewhere,
+        }
+    }
+
+    /// His song landed on our device because we held the seat when
+    /// he pressed play on his phone, desktop or web. Yielding alone
+    /// leaves it playing into our silent sink (live 2026-12-11
+    /// 04:33: his phone showed the Spotifylarped device label).
+    /// Hand it back to one of his devices, playing, once per track.
+    /// No visible device or a failed transfer keeps the plain
+    /// yield; the AFK rules are untouched either way.
+    async fn maybe_hand_back(
+        &mut self,
+        pb: &crate::engine::PlaybackState,
+        source: YieldSource,
+        now_secs: u64,
+    ) {
+        if source != YieldSource::ForeignOnOurDevice || !pb.is_playing {
+            return;
+        }
+        let Some(track) = pb.track_uri.clone() else { return };
+        if self.handed_back_track.as_deref() == Some(track.as_str()) {
+            eprintln!(
+                "session: foreign track {track} back on our device after hand-back, leaving it (his choice)"
+            );
+            return;
+        }
+        self.handed_back_track = Some(track.clone());
+        let engine = self.engine;
+        let own = self.device_id.clone();
+        match self
+            .with_policy(now_secs, || engine.hand_back_playback(own.as_deref()))
+            .await
+        {
+            Ok(Some(target)) => eprintln!(
+                "session: handed his track {track} back to device {:?} type={} (was playing silently on ours)",
+                target.name, target.device_type
+            ),
+            Ok(None) => eprintln!(
+                "session: no other device visible to hand his track {track} back to, yield stands"
+            ),
+            Err(err) => eprintln!(
+                "session: hand-back of his track {track} failed: {err}, yield stands"
+            ),
         }
     }
 
@@ -576,6 +629,8 @@ impl<'a, E: PlaybackEngine, R: TokenRefresher> SessionRunner<'a, E, R> {
                     now_secs,
                     Some(evidence_from(pb, source)),
                 );
+                let pb_owned = pb.clone();
+                self.maybe_hand_back(&pb_owned, source, now_secs).await;
                 return Ok(self.state.clone());
             } else if foreign && !pb.is_playing && !force {
                 // Paused foreign playback. On a fresh flip that is a
@@ -619,6 +674,19 @@ impl<'a, E: PlaybackEngine, R: TokenRefresher> SessionRunner<'a, E, R> {
             .current_index
             .filter(|i| *i < self.playlist.len())
             .unwrap_or(0);
+        // Start volume first, once: the configured level, not
+        // whatever the device was left at.
+        if !self.volume_applied {
+            if let Some(pct) = self.cfg.start_volume_percent {
+                let device = device_id.clone();
+                self.with_policy(now_secs, || {
+                    engine.set_volume(pct.min(100), Some(&device))
+                })
+                .await?;
+                eprintln!("session: start volume {pct}% applied");
+            }
+            self.volume_applied = true;
+        }
         let first = self.playlist[start_at].uri.clone();
         eprintln!("session: play issued {first} at index {start_at}");
         let request = PlayRequest::uris(vec![first]);
@@ -943,6 +1011,7 @@ impl<'a, E: PlaybackEngine, R: TokenRefresher> SessionRunner<'a, E, R> {
                     now_secs,
                     Some(evidence_from(&pb, source)),
                 );
+                self.maybe_hand_back(&pb, source, now_secs).await;
                 let _ = uri;
             }
             None => {
@@ -1068,6 +1137,28 @@ mod tests {
         let state = r.tick(5, None, date(), 1200).await.unwrap();
         assert_eq!(state, SessionState::Running);
         assert!(r.observed_playing());
+    }
+
+    #[tokio::test]
+    async fn session_starts_at_configured_volume_once() {
+        let engine = started_engine();
+        let cfg = PlayerConfig {
+            start_volume_percent: Some(25),
+            ..PlayerConfig::default()
+        };
+        let mut r = SessionRunner::new(&engine, cfg, make_playlist(3), None::<&StubRefresher>);
+        r.start(0, None, false, 1_700_000_000_000).await.unwrap();
+        let calls = engine.calls();
+        let vol = calls.iter().position(|c| c == "volume:25@d1");
+        let play = calls.iter().position(|c| c.starts_with("play:"));
+        assert!(vol.is_some(), "no volume call in {calls:?}");
+        assert!(vol < play, "volume must land before play: {calls:?}");
+        // A second start (resume) does not stomp a level the user
+        // may have set in Spotify meanwhile.
+        engine.set_playback(Some(playback(Some(&uri(0)), Some("d1"), true)));
+        r.tick(5, None, date(), 1200).await.unwrap();
+        r.start(10, None, false, 1_700_000_010_000).await.unwrap();
+        assert_eq!(engine.calls_starting_with("volume").len(), 1);
     }
 
     #[tokio::test]
@@ -1750,6 +1841,55 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn override_arc_yield_hold_afk_resume() {
+        // The whole override story in one run: session playing, he
+        // starts his own track on our device, the app yields and
+        // holds for as long as he plays, the wait runs from his
+        // stop, and only then does the queue come back.
+        let engine = started_engine();
+        let mut r = own_device_runner(&engine, make_playlist(5));
+        r.start(0, None, false, WALL).await.unwrap();
+        engine.set_playback(Some(playback(Some(&uri(0)), Some("d1"), true)));
+        r.tick(2, None, date(), 1200).await.unwrap();
+        let plays_before = engine.calls_starting_with("play").len();
+
+        let mut his = playback(Some("spotify:track:his"), Some("d1"), true);
+        his.track_name = Some("His Song".into());
+        engine.set_playback(Some(his.clone()));
+        let state = r.tick(30, None, date(), 1200).await.unwrap();
+        assert!(matches!(state, SessionState::Interrupted { .. }));
+
+        // An hour of his listening: no resume, no reload, no pause.
+        for t in [60u64, 1800, 3600] {
+            assert!(r.resume_if_clear(t, WALL).await.unwrap().is_none());
+            assert!(!r.can_resume(t));
+        }
+        assert_eq!(engine.calls_starting_with("play").len(), plays_before);
+        assert!(engine.calls_starting_with("pause").is_empty());
+
+        // He stops at 3700. The AFK wait runs from there.
+        his.is_playing = false;
+        engine.set_playback(Some(his));
+        assert!(r.resume_if_clear(3700, WALL).await.unwrap().is_none());
+        let delay = PlayerConfig::default().afk_resume_delay_secs;
+        assert!(r
+            .resume_if_clear(3700 + delay - 1, WALL)
+            .await
+            .unwrap()
+            .is_none());
+        assert_eq!(engine.calls_starting_with("play").len(), plays_before);
+
+        // Wait over: the queue resumes where it left off.
+        let resumed = r
+            .resume_if_clear(3700 + delay, WALL)
+            .await
+            .unwrap()
+            .expect("resume after AFK wait");
+        assert_eq!(resumed, SessionState::Starting);
+        assert_eq!(engine.calls_starting_with("play").len(), plays_before + 1);
+    }
+
+    #[tokio::test]
     async fn foreign_playing_on_our_device_before_start_yields() {
         // He is already playing through our device when the flip
         // lands: yield, Start anyway is the override.
@@ -1914,5 +2054,90 @@ mod tests {
                 "event at {event_ms}ms surfaced at {t}ms"
             );
         }
+    }
+
+    fn his_device(id: &str, name: &str, kind: &str) -> Device {
+        Device {
+            id: Some(id.to_string()),
+            name: name.to_string(),
+            device_type: kind.to_string(),
+            is_active: false,
+            is_restricted: false,
+            volume_percent: Some(50),
+        }
+    }
+
+    #[tokio::test]
+    async fn foreign_track_handed_back_to_his_device_once() {
+        // Live 2026-12-11 04:33: he tapped a song on his phone,
+        // Spotify loaded it on our device, yield left it playing
+        // silently. Now it transfers to his device, playing, once.
+        // Phone, desktop and web targets all count: whichever of
+        // his devices Spotify lists first is the hand-back target.
+        for (id, name, kind) in [
+            ("phone", "My phone", "Smartphone"),
+            ("desk", "Desktop app", "Computer"),
+            ("web", "Web Player (Chrome)", "Computer"),
+        ] {
+            let engine = MockEngine::new();
+            engine.set_devices(vec![device("d1", true), his_device(id, name, kind)]);
+            engine.set_playback(None);
+            let mut r = own_device_runner(&engine, make_playlist(3));
+            r.start(0, None, false, WALL).await.unwrap();
+            engine.set_playback(Some(playback(Some(&uri(0)), Some("d1"), true)));
+            r.tick(2, None, date(), 1200).await.unwrap();
+            assert!(engine.calls_starting_with("transfer").is_empty(), "{kind}");
+
+            engine.set_playback(Some(playback(
+                Some("spotify:track:his"),
+                Some("d1"),
+                true,
+            )));
+            let state = r.tick(30, None, date(), 1200).await.unwrap();
+            assert!(matches!(state, SessionState::Interrupted { .. }));
+            assert_eq!(
+                engine.calls_starting_with("transfer"),
+                vec![format!("transfer:{id}:true")],
+                "{kind}"
+            );
+
+            // He deliberately transfers the same track back onto
+            // our device: his choice, never bounce it again.
+            assert!(r.resume_if_clear(60, WALL).await.unwrap().is_none());
+            assert_eq!(engine.calls_starting_with("transfer").len(), 1, "{kind}");
+        }
+    }
+
+    #[tokio::test]
+    async fn foreign_track_no_other_device_yield_stands() {
+        let engine = started_engine();
+        let mut r = own_device_runner(&engine, make_playlist(3));
+        r.start(0, None, false, WALL).await.unwrap();
+        engine.set_playback(Some(playback(Some(&uri(0)), Some("d1"), true)));
+        r.tick(2, None, date(), 1200).await.unwrap();
+        engine.set_playback(Some(playback(
+            Some("spotify:track:his"),
+            Some("d1"),
+            true,
+        )));
+        let state = r.tick(30, None, date(), 1200).await.unwrap();
+        assert!(matches!(state, SessionState::Interrupted { .. }));
+        assert!(engine.calls_starting_with("transfer").is_empty());
+    }
+
+    #[tokio::test]
+    async fn queue_track_never_triggers_hand_back() {
+        let engine = MockEngine::new();
+        engine.set_devices(vec![
+            device("d1", true),
+            his_device("phone", "My phone", "Smartphone"),
+        ]);
+        engine.set_playback(None);
+        let mut r = own_device_runner(&engine, make_playlist(3));
+        r.start(0, None, false, WALL).await.unwrap();
+        engine.set_playback(Some(playback(Some(&uri(0)), Some("d1"), true)));
+        let state = r.tick(2, None, date(), 1200).await.unwrap();
+        assert_eq!(state, SessionState::Running);
+        assert!(engine.calls_starting_with("transfer").is_empty());
     }
 }

@@ -80,6 +80,20 @@ pub struct AlbumDto {
     pub images: Vec<ImageDto>,
 }
 
+/// `GET /me/tracks` (liked songs) shape: each item wraps a track,
+/// and the track can be null for a song that left the catalog.
+#[derive(Debug, Deserialize)]
+pub struct SavedTracksDto {
+    #[serde(default)]
+    pub items: Vec<SavedTrackDto>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct SavedTrackDto {
+    #[serde(default)]
+    pub track: Option<TrackDto>,
+}
+
 /// `GET /artists/{id}/top-tracks` response shape: a bare tracks array,
 /// no paging envelope.
 #[derive(Debug, Deserialize)]

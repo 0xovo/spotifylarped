@@ -1,5 +1,5 @@
 //! Search-route probe. NOT a product
-//! binary: it settles, live, which internal channel can give the
+//! binary: it settles, live, which private channel can give the
 //! librespot backend full catalog search (artists + albums + tracks).
 //! It never prints credential material: only statuses, counts, names
 //! and response shapes are logged.

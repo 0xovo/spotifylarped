@@ -3,7 +3,7 @@ name = "spotifylarped-engine"
 version = "0.1.0"
 edition = "2021"
 license = "MIT"
-description = "Spotifylarped engine increment 1: Spotify client seam (rspotify backend), PKCE auth, keyring token storage, catalog search. No scheduler, no playback control, no UI."
+description = "Spotifylarped engine: Spotify client seam, PKCE auth, keyring token storage, catalog search, scheduler, playback."
 
 [lib]
 name = "spotifylarped_engine"
@@ -45,8 +45,13 @@ librespot-metadata = "=0.8.0"
 librespot-protocol = "=0.8.0"
 futures-util = "=0.3.34"
 # Pins matching upstream librespot's own lock; without them the vergen
-# trait mismatch found during the Door 1 probe breaks the build.
+# trait mismatch in the playback backend breaks the build.
 vergen = "=9.0.6"
 vergen-gitcl = "=1.0.8"
 
 env_logger = "0.11"
+
+[profile.release]
+strip = true
+lto = "thin"
+codegen-units = 1

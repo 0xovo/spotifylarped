@@ -1,4 +1,4 @@
-//! Librespot smoke bin: exercises the Door 1 backend end
+//! Librespot smoke bin: exercises the librespot backend end
 //! to end - connect, search all three categories, one short silent play
 //! through the pipe sink - without touching the Web API backend.
 //!

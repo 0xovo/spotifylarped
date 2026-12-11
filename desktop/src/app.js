@@ -383,14 +383,17 @@ function renderSession() {
   const now = $("switch-now");
   if (st === "playing") {
     status.textContent = "On. Nobody can tell.";
-    now.textContent = (session.track_name ? "Playing " + session.track_name + ". " : "")
-      + session.minutes_today + " of " + session.cap_minutes + " min today.";
+    now.textContent = session.minutes_today + " of " + session.cap_minutes + " min today.";
   } else if (st === "starting") {
     status.textContent = "Starting.";
     now.textContent = session.detail || "Loading your first track.";
   } else if (st === "paused" || st === "waiting") {
     status.textContent = (session.label || "Paused") + ".";
-    now.textContent = session.detail || "";
+    // Player card carries his track and device; detail keeps only
+    // the wait, no duplicate song line above the card.
+    const detail = session.detail || "";
+    const tail = detail.indexOf("Larber ");
+    now.textContent = session.track_name && tail > 0 ? detail.slice(tail) : detail;
   } else if (st === "halted") {
     status.textContent = /[.!?]$/.test(session.label || "") ? session.label : (session.label || "Halted") + ".";
     now.textContent = session.detail || "";
@@ -408,7 +411,7 @@ function renderSession() {
   }
   $("switch-start-anyway").classList.toggle(
     "hidden", !(st === "paused" || st === "waiting"));
-  $("switch-nopicks").classList.toggle("hidden", picks.length > 0);
+  $("switch-nopicks").classList.toggle("hidden", picks.length > 0 || session.on);
   const logoEl = $("switch-logo");
   // Mask on whenever the session is armed (playing, starting,
   // paused for you, waiting - the knob is over in all of them),
@@ -428,9 +431,80 @@ function renderSession() {
   } else {
     logoEl.classList.remove("is-dropping", "is-larping", "is-masked");
   }
+  const flippedOn = session.on && !wasOn;
   wasOn = session.on;
-  if (session.on && window.__previewStop) window.__previewStop();
+  if (flippedOn && window.__previewStop) window.__previewStop();
+  renderNowCard(st);
 }
+// Now playing card: queue track while larping, his track and device
+// while paused for him, hidden when off. Progress moves on a one
+// second tick from the last backend anchor, no animation loop, and
+// the tick does nothing while the window is hidden.
+let nowAnchor = null;
+function fmtClock(ms) {
+  const t = Math.max(0, Math.floor(ms / 1000));
+  return Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0");
+}
+let nowShownKey = "";
+function renderNowCard(st) {
+  const card = $("now-card");
+  const live = (st === "playing" || st === "paused") && session.track_name;
+  const name = live ? session.track_name : session.last_track_name;
+  card.classList.toggle("hidden", !name);
+  if (!name) { nowAnchor = null; nowShownKey = ""; return; }
+  const stateLabel = st === "playing" ? "Larping"
+    : st === "paused" ? (session.now_device ? "Yours, on " + session.now_device : "Yours")
+    : "Last played";
+  const artist = live ? (session.now_artist || "") : (session.last_artist || "");
+  const image = live ? session.now_image : session.last_image;
+  const key = name + "|" + stateLabel + "|" + (image || "");
+  if (key !== nowShownKey) {
+    nowShownKey = key;
+    $("now-title").textContent = name;
+    $("now-state").textContent = stateLabel;
+    $("now-sub").textContent = artist;
+    const art = $("now-art");
+    const src = image || "assets/logo.svg";
+    if (!art.src.endsWith(src)) art.src = src;
+    // One quiet fade on track change, transform and opacity only.
+    card.classList.remove("now-swap"); void card.offsetWidth; card.classList.add("now-swap");
+  }
+  card.classList.toggle("is-playing", st === "playing" || st === "paused");
+  const duration = live ? session.now_duration_ms : session.last_duration_ms;
+  // Backend progress is coarse and can sit at 0; resetting the anchor
+  // on every poll pinned elapsed at 0:00. Keep a running anchor for
+  // the same track unless the backend is clearly ahead of it.
+  const backendProgress = live ? session.now_progress_ms : null;
+  const localElapsed = nowAnchor && nowAnchor.key === key
+    ? nowAnchor.progress + (nowAnchor.playing ? Date.now() - nowAnchor.at : 0) : null;
+  if (duration && localElapsed != null && st === "playing"
+      && (backendProgress == null || backendProgress <= localElapsed + 2000)) {
+    nowAnchor = { key, at: Date.now(), progress: Math.min(localElapsed, duration), duration, playing: true };
+  } else if (duration && live && backendProgress != null) {
+    nowAnchor = { key, at: Date.now(), progress: backendProgress, duration, playing: st === "playing" };
+  } else {
+    nowAnchor = duration ? { key, at: Date.now(), progress: 0, duration, playing: false } : null;
+  }
+  paintNowProgress();
+}
+
+function paintNowProgress() {
+  if (!nowAnchor) { $("now-fill").style.width = "0"; $("now-elapsed").textContent = ""; $("now-total").textContent = ""; return; }
+  const elapsed = Math.min(nowAnchor.duration,
+    nowAnchor.progress + (nowAnchor.playing ? Date.now() - nowAnchor.at : 0));
+  $("now-fill").style.width = (elapsed / nowAnchor.duration * 100) + "%";
+  $("now-elapsed").textContent = fmtClock(elapsed);
+  $("now-total").textContent = fmtClock(nowAnchor.duration);
+}
+setInterval(() => { if (!document.hidden && nowAnchor) paintNowProgress(); }, 1000);
+// Pause every infinite animation while hidden or unfocused.
+function syncWinIdle() {
+  document.body.classList.toggle("win-idle", document.hidden || !document.hasFocus());
+}
+document.addEventListener("visibilitychange", syncWinIdle);
+window.addEventListener("blur", syncWinIdle);
+window.addEventListener("focus", syncWinIdle);
+syncWinIdle();
 $("switch-nopicks").addEventListener("click", () => goToScreen("picks"));
 async function refreshSwitch() {
   try {
@@ -501,8 +575,10 @@ setInterval(async () => {
 // the loopback return; pasting a link lives only behind the
 // "Browser did not come back?" disclosure.
 const ACCTS = {
-  playback: { name: "Playback", sub: "Plays while you sleep" },
-  search: { name: "Search", sub: "Finds artists and albums" },
+  playback: { name: "Playback", sub: "Plays while you sleep",
+    hint: "Your Spotify sign-in for playing. This is the one that counts minutes." },
+  search: { name: "Search", sub: "Finds artists and albums",
+    hint: "Your Spotify sign-in for finding songs and mixing in your library." },
 };
 function acctConnected(kind) {
   if (!setup) return false;
@@ -547,7 +623,7 @@ function acctRowHTML(kind) {
   } else if (kind === "search" && setup && setup.catalog === "error") {
     extra = `<p class="acct-error">The sign-in store could not be read. Unlock your keyring, then reopen the app.</p>`;
   }
-  return `<div class="acct" data-acct-row="${kind}">
+  return `<div class="acct" data-acct-row="${kind}" title="${a.hint}">
     <div class="acct-line">
       <span class="acct-main"><span class="acct-name">${a.name}</span><span class="acct-sub">${a.sub}</span></span>
       <span class="acct-side">${side}</span>
@@ -731,40 +807,27 @@ async function submitCatalogPaste(pasted) {
 }
 
 // ---------- track previews ----------
-// A preview is a public 30 second sample file, played with a plain
-// audio element right here in the webview. It never goes through the
-// listening engine, never touches the Spotify account, and never
-// counts as a play anywhere. One at a time: starting a second stops
-// the first, and leaving Picks or flipping The Switch stops it too.
-// The URL comes from the catalog track when Spotify hands one over,
-// otherwise from an iTunes lookup by title and artist. Resolved URLs
-// (and known misses) are cached in the app settings, so a repeat tap
-// is instant, and a track with no preview anywhere never shows a
-// play button at all.
+// A preview is a public 30 second sample, played NATIVELY by the
+// backend (rodio). It used to play through a webview audio element;
+// WebKitGTK's media pipeline froze the whole desktop twice, so the
+// webview never touches preview audio now. It never goes through
+// the listening engine, never touches the Spotify account, and
+// never counts as a play. One at a time: starting a second stops
+// the first, leaving Picks or flipping The Switch stops it too.
+// Visible rows warm their clip into the backend disk cache
+// (download only, no audio device), so a tap plays instantly.
 const ICO_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>';
 const ICO_PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6.5" y="5" width="3.6" height="14" rx="1"/><rect x="13.9" y="5" width="3.6" height="14" rx="1"/></svg>';
-let previewAudio = new Audio();
-previewAudio.volume = 0.7;
-previewAudio.preload = "auto";
-// Visible rows preload their sample, so a click starts from memory,
-// not from the network.
-const previewEls = {};
-function ensurePreviewEl(track, url) {
-  if (!url) return null;
-  let el = previewEls[track.id];
-  if (!el) {
-    el = new Audio();
-    el.volume = 0.7;
-    el.preload = "auto";
-    el.src = url;
-    el.addEventListener("ended", () => { if (previewAudio === el) stopPreview(); });
-    el.addEventListener("error", () => {
-      if (previewAudio === el && previewState.status !== "idle") stopPreview();
-    });
-    el.addEventListener("timeupdate", () => { if (previewAudio === el) paintPreviewProgress(); });
-    previewEls[track.id] = el;
-  }
-  return el;
+const previewWarmed = {};
+let previewEndTimer = null;
+let previewStartedAt = 0;
+let previewDurationMs = 30000;
+function warmPreview(track, url) {
+  if (!url || previewWarmed[track.id]) return;
+  previewWarmed[track.id] = true;
+  invoke("preview_warm", { trackId: track.id, url }).catch(() => {
+    previewWarmed[track.id] = false;
+  });
 }
 let previewCache = {};
 const previewState = { id: null, status: "idle" };
@@ -838,38 +901,44 @@ function paintPreview() {
   paintPreviewProgress();
 }
 function paintPreviewProgress() {
-  const bar = document.querySelector(".row.playing .art-prog i");
-  if (!bar) return;
-  const d = previewAudio.duration;
-  const f = d && isFinite(d) ? Math.min(1, previewAudio.currentTime / d) : 0;
+  const bar = document.querySelector(".row.playing .art-prog i, .chip.playing .art-prog i");
+  if (!bar || previewState.status !== "playing") return;
+  const f = Math.min(1, (Date.now() - previewStartedAt) / previewDurationMs);
   bar.style.width = (f * 100).toFixed(1) + "%";
 }
+setInterval(() => { if (!document.hidden) paintPreviewProgress(); }, 250);
 function stopPreview() {
-  try { previewAudio.pause(); } catch (e) { /* nothing loaded */ }
+  if (previewEndTimer) { clearTimeout(previewEndTimer); previewEndTimer = null; }
+  const wasActive = previewState.status !== "idle";
   previewState.id = null;
   previewState.status = "idle";
   paintPreview();
+  // Callers that start a new preview must await this: an unawaited
+  // stop can land after the play command and kill it half a second in.
+  return wasActive ? invoke("preview_stop").catch(() => {}) : Promise.resolve();
 }
 window.__previewStop = stopPreview;
 async function togglePreview(track) {
   if (previewState.id === track.id && previewState.status !== "idle") { stopPreview(); return; }
-  stopPreview();
+  await stopPreview();
   previewState.id = track.id;
   const knownUrl = track.preview_url || previewCache[track.id];
   // The playing state lands on the click, not when audio starts.
   previewState.status = knownUrl ? "playing" : "loading";
+  previewStartedAt = Date.now();
   paintPreview();
   const url = knownUrl || await resolvePreview(track);
   if (previewState.id !== track.id || previewState.status === "idle") return;
   if (!url) { stopPreview(); return; }
-  previewAudio = ensurePreviewEl(track, url) || previewAudio;
   try {
-    previewAudio.currentTime = 0;
-  } catch (e) { /* not loaded yet, it starts at zero anyway */ }
-  try {
-    await previewAudio.play();
+    const durationMs = await invoke("preview_play", { trackId: track.id, url });
     if (previewState.id !== track.id) return;
+    previewDurationMs = durationMs || 30000;
+    previewStartedAt = Date.now();
     previewState.status = "playing";
+    previewEndTimer = setTimeout(() => {
+      if (previewState.id === track.id) stopPreview();
+    }, previewDurationMs + 250);
   } catch (e) {
     if (previewState.id === track.id) stopPreview();
     return;
@@ -891,12 +960,12 @@ function armPreviews(container, items) {
       if (e.key === "Enter" || e.key === " ") e.stopPropagation();
     });
   });
-  items.filter((x) => x.kind === "track").forEach((item) => {
+  items.filter((x) => x.kind === "track").forEach((item, idx) => {
     const known = item.preview_url || previewCache[item.id];
-    if (known) ensurePreviewEl(item, known);
+    if (known && idx < 8) warmPreview(item, known);
     if (coverPreviewKnown(item)) return;
     resolvePreview(item).then((url) => {
-      if (url) ensurePreviewEl(item, url);
+      if (url && idx < 8) warmPreview(item, url);
       container.querySelectorAll("[data-cover-preview]").forEach((cover) => {
         if (cover.getAttribute("data-cover-preview") !== item.id) return;
         const glyph = cover.querySelector("[data-cover-glyph]");
@@ -915,9 +984,6 @@ const ICO_CHEV_U = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 const ICO_CHEV_D = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 9.5L12 16l6.5-6.5"/></svg>';
 const ICO_X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 function renderPicks() {
-  // A preview whose pick was just removed has no stop control left
-  // on screen; stop it instead of leaving orphan audio playing.
-  if (previewState.id && !picks.some((p) => p.id === previewState.id)) stopPreview();
   const counts = { artist: 0, track: 0, album: 0 };
   picks.forEach((p) => { counts[p.kind] = (counts[p.kind] || 0) + 1; });
   document.querySelectorAll("[data-ptab-n]").forEach((el) => {
@@ -1546,7 +1612,7 @@ const LARP_ARCHETYPES = {
   NightOwl: ["Night Owl", "Does most of their best listening between 2 AM and sunrise with the monitor off."],
   RepeaterComfortExploiter: ["Creature of Habit", "Found four songs in January and decided the year was basically done."],
   BackgroundLeanBack: ["Silent Partner", "Never skips, never complains, and never actually hears the track."],
-  FocusedDailyRegular: ["Clockwork Sleeper", "Logs the same 90 minutes every night like a shift worker clocking in."],
+  FocusedDailyRegular: ["Clockwork Sleeper", "Logs the same 90 minutes every night like clocking in for a shift."],
   ExplorerHunter: ["Sleepwalker", "Somehow discovers new tracks while horizontal in a dark room."],
   SpecialistExplorer: ["Deep-Cut Ghost", "Quietly racks up obscure B-sides while doing absolutely nothing."],
   OccasionalWeekend: ["Weekend Alibi", "Takes five nights off, then makes up the numbers by Sunday morning."],

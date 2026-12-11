@@ -45,6 +45,7 @@ pub struct MockEngine {
     album_tracks: Mutex<Vec<Track>>,
     my_top_artists: Mutex<Vec<Artist>>,
     my_top_tracks: Mutex<Vec<Track>>,
+    library: Mutex<Vec<Track>>,
 }
 
 /// Window a canned result list into a SearchPage, like a real backend.
@@ -99,6 +100,10 @@ impl MockEngine {
 
     pub fn set_my_top_tracks(&self, tracks: Vec<Track>) {
         *self.my_top_tracks.lock().unwrap() = tracks;
+    }
+
+    pub fn set_library_tracks(&self, tracks: Vec<Track>) {
+        *self.library.lock().unwrap() = tracks;
     }
 
     /// Queue a failure for one method ("play", "devices", ...). It fires
@@ -248,6 +253,19 @@ impl SpotifyEngine for MockEngine {
         self.maybe_fail("top_tracks")?;
         Ok(self
             .my_top_tracks
+            .lock()
+            .unwrap()
+            .iter()
+            .take(limit as usize)
+            .cloned()
+            .collect())
+    }
+
+    async fn library_tracks(&self, limit: u32) -> Result<Vec<Track>> {
+        self.log("library_tracks".to_string());
+        self.maybe_fail("library_tracks")?;
+        Ok(self
+            .library
             .lock()
             .unwrap()
             .iter()

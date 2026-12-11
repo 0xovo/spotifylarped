@@ -41,7 +41,7 @@ pub enum EngineError {
     #[error("private session is active: automated plays would count minutes but not top artists or songs")]
     PrivateSession,
     /// The backend honestly cannot do this operation (as opposed to
-    /// failing at it): e.g. the librespot backend's internal channels
+    /// failing at it): e.g. the librespot backend's private channels
     /// resolve search contexts to tracks only, so artist/album search
     /// does not exist there. Callers should surface this as a backend
     /// limitation, not an error to retry.

@@ -1,5 +1,5 @@
 //! The SpotifyEngine seam. Everything above this layer (scheduler, UI in
-//! later increments) talks to this trait only, so the backend can be swapped
+//! the desktop shell) talks to this trait only, so the backend can be swapped
 //! (rspotify today, raw HTTP or a mock in tests) without touching callers.
 
 use crate::error::Result;
@@ -137,7 +137,7 @@ pub trait SpotifyEngine: Send + Sync {
     async fn artist_top_tracks(&self, artist_id: &str, market: &str) -> Result<Vec<Track>>;
 
     /// Whether this backend has learned that Spotify refuses the
-    /// top-tracks endpoint for this app (Personal/Development tier
+    /// top-tracks endpoint for this app (development tier
     /// answers 403). Once known, artist expansion goes straight to
     /// albums instead of paying a refused round trip per artist per
     /// flip. The shell persists the flag across restarts.
@@ -172,6 +172,15 @@ pub trait SpotifyEngine: Send + Sync {
     async fn top_tracks(&self, _limit: u32) -> Result<Vec<Track>> {
         Err(crate::error::EngineError::Unsupported(
             "top tracks needs the Web API catalog login".into(),
+        ))
+    }
+
+    /// The account's liked songs (/me/tracks), newest first. Needs
+    /// the user-library-read scope; a login from before that scope
+    /// existed answers 403 and the caller falls back honestly.
+    async fn library_tracks(&self, _limit: u32) -> Result<Vec<Track>> {
+        Err(crate::error::EngineError::Unsupported(
+            "library tracks need the Web API catalog login".into(),
         ))
     }
 }
@@ -263,10 +272,41 @@ impl PlayRequest {
 /// Playback half of the seam (Spotify Connect remote control). Splits
 /// from `SpotifyEngine` so catalog-only consumers never see it, but it is
 /// the same seam family: one backend implements both, tests mock both.
+/// Best device to hand the user's own playback back to: any of his
+/// devices that is not ours and not restricted, in the order Spotify
+/// listed them (its list only carries recently seen devices, so the
+/// first entries are the ones he just touched, phone, desktop or
+/// web alike). None when he has no other device Spotify can see.
+pub fn pick_hand_back_device<'a>(devices: &'a [Device], own_device_id: Option<&str>) -> Option<&'a Device> {
+    devices.iter().find(|d| {
+        !d.is_restricted
+            && d.id.as_deref().map(|id| Some(id) != own_device_id).unwrap_or(false)
+    })
+}
+
 #[allow(async_fn_in_trait)]
 pub trait PlaybackEngine: SpotifyEngine {
     async fn devices(&self) -> Result<Vec<Device>>;
     async fn transfer_playback(&self, device_id: &str, force_play: bool) -> Result<()>;
+
+    /// Hand playback that landed on our device back to one of the
+    /// user's own devices, playing. He tapped a song on his phone
+    /// (or desktop, or web) while our device held the seat, so
+    /// Spotify loaded his song here, into the silent sink. Yielding
+    /// alone leaves it playing silently; this moves it to his
+    /// device. Ok(None) when no other device is visible: the yield
+    /// stands as before. Backends whose devices() only knows itself
+    /// (librespot) override this through a side that can see the
+    /// account's devices (the hybrid's Web API catalog side).
+    async fn hand_back_playback(&self, own_device_id: Option<&str>) -> Result<Option<Device>> {
+        let devices = self.devices().await?;
+        let Some(target) = pick_hand_back_device(&devices, own_device_id) else {
+            return Ok(None);
+        };
+        let target = target.clone();
+        self.transfer_playback(target.id.as_deref().unwrap(), true).await?;
+        Ok(Some(target))
+    }
     /// Ok(None) when nothing is playing anywhere on the account.
     async fn current_playback(&self) -> Result<Option<PlaybackState>>;
     async fn play(&self, request: &PlayRequest, device_id: Option<&str>) -> Result<()>;

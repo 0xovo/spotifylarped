@@ -235,7 +235,7 @@ impl SpotifyEngine for RspotifyEngine {
             .await;
         match dto {
             Ok(dto) => Ok(dto.tracks.into_iter().map(Track::from).collect()),
-            // Personal/Development-tier apps get 403 on top-tracks
+            // Development-tier apps get 403 on top-tracks
             // (probed live 2026-12-10: 403 with market US, SA, and
             // none; artist albums and album tracks answer 200).
             // Expand through the artist's recent albums instead of
@@ -276,6 +276,20 @@ impl SpotifyEngine for RspotifyEngine {
             .get_json(&format!("/me/top/tracks?time_range=long_term&limit={limit}"))
             .await?;
         Ok(page.items.into_iter().map(Track::from).collect())
+    }
+
+    async fn library_tracks(&self, limit: u32) -> Result<Vec<Track>> {
+        let limit = limit.clamp(1, 50);
+        let page: crate::search::SavedTracksDto = self
+            .raw
+            .get_json(&format!("/me/tracks?limit={limit}"))
+            .await?;
+        Ok(page
+            .items
+            .into_iter()
+            .filter_map(|i| i.track)
+            .map(Track::from)
+            .collect())
     }
 
     async fn album_tracks(

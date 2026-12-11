@@ -1,5 +1,5 @@
 #!/bin/sh
-# Guard: stop personal/internal files and personal names from being
+# Guard: stop blocked files and blocked names from being
 # committed or pushed. Loud stop, human decides. No silent stripping.
 # Usage: tools/guard.sh [staged|push]   (default: staged)
 set -u
@@ -26,7 +26,7 @@ for f in $files; do
   done
 done
 
-# Personal-name grep over the content being committed/pushed.
+# Blocked-name grep over the content being committed/pushed.
 # Names live in tools/blocked-names.txt if present (kept local, gitignored),
 # so the guard itself never carries them into the repo.
 names_file="$root/tools/blocked-names.txt"
@@ -39,7 +39,7 @@ if [ -f "$names_file" ]; then
       hits="$(git grep -i -E "$names" HEAD -- . 2>/dev/null | head -5)"
     fi
     if [ -n "$hits" ]; then
-      echo "guard: BLOCKED personal name in $mode content:" >&2
+      echo "guard: BLOCKED name in $mode content:" >&2
       echo "$hits" >&2
       fail=1
     fi

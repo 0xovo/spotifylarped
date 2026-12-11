@@ -7,7 +7,7 @@
 //! ranges, so one user's automated listening keeps one consistent set of
 //! habits day after day.
 //!
-//! Increment 5 retune, following the research report §7:
+//! Retuned following the research report, section 7:
 //! - The profile first draws one of 7 listener archetypes (a synthesis
 //!   of the report's five typologies); every trait range comes from the
 //!   report's §7 parameter table for that archetype.
@@ -963,7 +963,7 @@ impl HabitsProfile {
     /// Plan one session's breaks: its pauses and a possible early end.
     /// Pauses sit strictly inside the session and never past an early
     /// end. Breaks only reduce or delay music; they never add any.
-    /// (Increment-4 behaviour kept: pause evidence is thin [E].)
+    /// (Pause evidence is thin [E], so pauses stay rare.)
     pub fn plan_session_breaks(&self, session_minutes: u32, rng: &mut Rng) -> SessionBreakPlan {
         let early_end_minutes = if session_minutes >= 20
             && rng.next_f64() < self.early_end_probability

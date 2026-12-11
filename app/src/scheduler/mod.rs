@@ -1,6 +1,6 @@
 //! Pacing scheduler. Pure logic: it plans automated listening
 //! against the harm-reduction caps from the algorithm research. It makes no
-//! Spotify calls; playback control (a later increment) will execute the
+//! Spotify calls; playback control executes the
 //! plans produced here through the `SpotifyEngine` seam.
 //!
 //! Hard rules, enforced in code and unit-tested at their boundaries:
@@ -22,7 +22,7 @@
 //!   in-session pauses, and early endings. Breaks only ever reduce or
 //!   shift listening; the pattern rules above still shape the days the
 //!   profile draws.
-//! - Increment 5 retuned the profile to the listening-habits research:
+//! - The profile follows the listening-habits research:
 //!   7 archetypes with per-archetype trait ranges, Weibull/log-normal
 //!   session lengths, start times from the weekday/weekend start waves
 //!   with a chronotype shift, and a Markov-modulated Beta skip model
