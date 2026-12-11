@@ -40,6 +40,7 @@ pub mod config;
 pub mod engine;
 pub mod error;
 pub mod hybrid;
+pub mod history_fit;
 pub mod import;
 pub mod librespot_engine;
 pub mod loopback;
@@ -65,6 +66,7 @@ pub use player::{
     AuthTokenRefresher, PlannedTrack, PlayerConfig, SessionState, TokenRefresher,
 };
 pub use raw::{RawResponse, RawSpotifyClient};
+pub use history_fit::{fit_profile_from_history, history_stats, HistoryStats};
 pub use import::{parse_streaming_history, ImportedListening};
 pub use scheduler::{
     total_logged, HabitsProfile, ManualOffset, Plan, PlanStatus, SchedulerConfig, SchedulerStore,

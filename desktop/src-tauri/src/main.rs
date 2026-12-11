@@ -16,6 +16,7 @@ use spotifylarped_engine::player::{
     SessionState, TokenRefresher,
 };
 use spotifylarped_engine::scheduler::selection::{Pick, VecLibrary};
+use spotifylarped_engine::history_fit::{fit_profile_from_history, history_stats};
 use spotifylarped_engine::import::{parse_streaming_history, ImportedListening};
 use spotifylarped_engine::scheduler::{
     active_window, compute_plan, total_logged, ManualOffset, PlanStatus, PlayRecord, Rng,
@@ -1750,6 +1751,20 @@ fn import_spotify_data(
         window_year: imp.window_year,
     };
     state.update_settings(|s| s.listening_import = Some(imp))?;
+    // Fit the habits profile to the real history, locally. The
+    // archetype prior shrinks toward the user's own patterns as
+    // evidence grows; raw rows never leave this machine.
+    if let Ok(stats) = history_stats(&refs, now.offset().local_minus_utc() as i64) {
+        let mut scheduler = state.scheduler.lock().unwrap();
+        if let Some(prior) = scheduler.state.habits_profile.clone() {
+            let (fitted, confidence) = fit_profile_from_history(&prior, &stats);
+            eprintln!(
+                "history fit: {} plays, confidence {:.2}, skip {:.2} -> {:.2}",
+                stats.plays, confidence, prior.any_skip_mean, fitted.any_skip_mean
+            );
+            let _ = scheduler.set_habits_profile(fitted);
+        }
+    }
     Ok(dto)
 }
 

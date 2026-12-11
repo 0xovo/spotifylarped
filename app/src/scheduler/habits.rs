@@ -1056,6 +1056,8 @@ const MAX_SESSIONS_PER_DAY_HARD: f64 = 3.0;
 #[derive(Debug, Clone, Default)]
 pub struct SkipChain {
     prev_completed: Option<bool>,
+    consecutive_skips: u32,
+    position: u32,
 }
 
 impl SkipChain {
@@ -1071,13 +1073,50 @@ impl SkipChain {
         track_minutes: u32,
         rng: &mut Rng,
     ) -> Option<SkipDecision> {
+        self.roll_in_context(
+            profile,
+            track_minutes,
+            rng,
+            super::model::Context::Comfort,
+            0.5,
+            0.3,
+        )
+    }
+
+    /// Roll with session context: the stateful hazard from
+    /// scheduler::model (context offset, familiarity, mismatch,
+    /// position, skip-burst state) blended with the per-user Beta
+    /// base rate and the two-state Markov modulation.
+    pub fn roll_in_context(
+        &mut self,
+        profile: &HabitsProfile,
+        track_minutes: u32,
+        rng: &mut Rng,
+        context: super::model::Context,
+        familiarity01: f64,
+        context_mismatch: f64,
+    ) -> Option<SkipDecision> {
         let track_secs = track_minutes * 60;
         if track_secs < 30 {
             return None;
         }
         let (alpha, beta) = profile.skip_beta_params();
         let base = rng.sample_beta(alpha, beta).clamp(1e-6, 1.0 - 1e-6);
-        let odds = base / (1.0 - base);
+        let hazard = super::model::skip_probability(
+            profile,
+            context,
+            &super::model::SkipHazardInputs {
+                familiarity01,
+                context_mismatch,
+                position_in_session: self.position,
+                consecutive_skips: self.consecutive_skips,
+                recent_repeats: 0,
+            },
+        );
+        // Blend Beta draw with hazard on the odds scale, then apply
+        // Markov modulation for the previous outcome.
+        let hazard = hazard.clamp(1e-6, 1.0 - 1e-6);
+        let odds = (base / (1.0 - base)).sqrt() * (hazard / (1.0 - hazard)).sqrt();
         let multiplier = match self.prev_completed {
             Some(true) => MARKOV_AFTER_COMPLETE,
             Some(false) => MARKOV_AFTER_SKIP,
@@ -1085,33 +1124,19 @@ impl SkipChain {
         };
         let odds = odds * multiplier;
         let p = odds / (1.0 + odds);
+        self.position += 1;
         if rng.next_f64() >= p {
             self.prev_completed = Some(true);
+            self.consecutive_skips = 0;
             return None;
         }
         self.prev_completed = Some(false);
+        self.consecutive_skips += 1;
 
-        // Timing, conditional on a skip: the early share of skips uses
-        // the Lamere within-early proportions [D from S]: of early
-        // skips, 68.9% land <5 s, 13.8% at 5-10 s, 17.3% at 10-30 s.
-        let at_seconds = if rng.next_f64() < profile.early_skip_share() {
-            let r = rng.next_f64();
-            let (lo, hi) = if r < 0.6887 {
-                (1, 5)
-            } else if r < 0.8265 {
-                (5, 10)
-            } else {
-                (10, 30)
-            };
-            rng.range_u32(lo, hi)
-        } else {
-            let lo = 30.min(track_secs - 1);
-            if track_secs - 1 > lo {
-                rng.range_u32(lo, track_secs - 1)
-            } else {
-                track_secs - 1
-            }
-        };
+        // Timing, conditional on a skip: mixture of early rejection,
+        // mid-track boredom and near-end skip, calibrated to the
+        // Lamere early share (see scheduler::model).
+        let at_seconds = super::model::sample_skip_timing(profile, track_secs, rng);
         Some(SkipDecision {
             at_seconds: at_seconds.clamp(1, track_secs - 1),
             style: profile.skip_style,

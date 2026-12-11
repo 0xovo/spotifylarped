@@ -137,6 +137,15 @@ impl SchedulerStore {
         Ok(self.state.habits_profile.as_ref().expect("profile just set"))
     }
 
+    /// Replace the profile with a fitted one (history import) and persist.
+    pub fn set_habits_profile(&mut self, profile: HabitsProfile) -> Result<()> {
+        let mut next = self.state.clone();
+        next.habits_profile = Some(profile);
+        self.save_state(&next)?;
+        self.state = next;
+        Ok(())
+    }
+
     /// Replace the profile with a fresh one from a new seed and persist.
     pub fn regenerate_habits_profile(&mut self, seed: u64) -> Result<&HabitsProfile> {
         let mut next = self.state.clone();

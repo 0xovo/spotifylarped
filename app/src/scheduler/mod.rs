@@ -30,7 +30,9 @@
 //!   habits.rs next to the constants they describe.
 
 pub mod calendar;
+pub mod eval;
 pub mod habits;
+pub mod model;
 pub mod plan;
 pub mod rng;
 pub mod selection;
@@ -43,6 +45,7 @@ pub use habits::{
 };
 pub use plan::{compute_plan, minutes_in_active_window, total_logged, ManualOffset, Plan, PlanStatus};
 pub use rng::Rng;
+pub use model::{Context, DayRegime};
 pub use selection::{select_day_playlist, LibrarySource, Pick, PicksOnlyLibrary};
 pub use store::{SchedulerState, SchedulerStore};
 

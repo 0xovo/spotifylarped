@@ -1,12 +1,15 @@
-//! Track selection: weighted shuffle-without-replacement bags over the
-//! user's ordered picks, with the harm-reduction play caps applied as hard
-//! eligibility filters. A pick that would break a cap is never played; if
-//! nothing eligible remains, the day simply ends early.
+//! Track selection: soft log-linear scoring over the user's ordered
+//! picks (see scheduler::model), sampled by softmax at the persona
+//! temperature inside a shuffle-without-replacement bag cycle, with
+//! the harm-reduction play caps applied as hard eligibility filters.
+//! A pick that would break a cap is never played; if nothing
+//! eligible remains, the day simply ends early.
 //!
-//! Weights: rank counts from the bottom of the list, so the top pick
-//! carries the largest weight: weight = rank_from_bottom^0.7, plus a
-//! recency penalty for tracks played earlier the same day.
+//! Score terms: rank affinity, familiarity, satiation, rediscovery,
+//! novelty, same-artist transition, artist crowding. Caps stay hard
+//! backstops; everything else is a distribution, not a wall.
 
+use super::model::{persona_temperature, score_track, Context, DayRegime, ScoreInputs};
 use super::rng::Rng;
 use super::{
     PlayRecord, SchedulerConfig, MAX_ARTIST_SHARE, MAX_TRACK_PLAYS_PER_DAY,
@@ -128,6 +131,18 @@ impl DayCounters {
             .iter()
             .filter(|r| r.artist == artist && r.date == self.date)
             .count() as u32
+    }
+
+    fn lifetime_plays(&self, track_id: &str) -> u32 {
+        self.records.iter().filter(|r| r.track_id == track_id).count() as u32
+    }
+
+    fn last_play_abs(&self, track_id: &str, cursor_abs: i64) -> Option<i64> {
+        self.records
+            .iter()
+            .filter(|r| r.track_id == track_id && r.abs_minute() <= cursor_abs)
+            .map(|r| r.abs_minute())
+            .max()
     }
 
     fn total_plays_today(&self) -> u32 {
@@ -267,6 +282,26 @@ fn select_pass(
     let mut playlist: Vec<Track> = Vec::new();
     let mut total_minutes: u32 = 0;
     let mut lib_chosen: u32 = 0;
+    // Session context for the day: regime prior when a profile is
+    // attached, Comfort otherwise. One context per playlist keeps
+    // the queue coherent instead of re-rolling intent per track.
+    let weekend = matches!(
+        date.weekday(),
+        chrono::Weekday::Sat | chrono::Weekday::Sun
+    );
+    let context = if cfg.profile.is_some() {
+        let regime = DayRegime::initial(rng, weekend);
+        Context::ALL[rng.sample_categorical(&regime.context_weights())]
+    } else {
+        Context::Comfort
+    };
+    let temperature = cfg
+        .profile
+        .as_ref()
+        .map(persona_temperature)
+        .unwrap_or(1.0)
+        * context.temperature_multiplier();
+    let mut prev_artist: Option<String> = None;
 
     for _ in 0..10_000 {
         if total_minutes >= budget_minutes {
@@ -288,7 +323,9 @@ fn select_pass(
                 cursor_abs,
                 rng,
                 cfg.rank_exponent(),
-                cfg.recency_factor(),
+                context,
+                temperature,
+                prev_artist.as_deref(),
                 relax,
             );
         }
@@ -314,6 +351,7 @@ fn select_pass(
         });
         cursor_abs += minutes as i64;
         total_minutes += minutes;
+        prev_artist = Some(artist_of(&track));
         playlist.push(track);
     }
     playlist
@@ -372,6 +410,7 @@ fn draw_from_pool(
 
 /// Draw one eligible pick from the weighted bag; refills the bag (a fresh
 /// shuffle-without-replacement cycle) when it runs dry.
+#[allow(clippy::too_many_arguments)]
 fn draw_from_bag(
     picks: &[Pick],
     bag: &mut Vec<usize>,
@@ -379,7 +418,9 @@ fn draw_from_bag(
     cursor_abs: i64,
     rng: &mut Rng,
     exponent: f64,
-    recency_factor: f64,
+    context: Context,
+    temperature: f64,
+    prev_artist: Option<&str>,
     relax: u8,
 ) -> Option<Track> {
     for _attempt in 0..2 {
@@ -392,28 +433,37 @@ fn draw_from_bag(
             .filter(|idx| counters.eligible(&picks[**idx].track, cursor_abs, relax))
             .map(|idx| {
                 let pick = &picks[*idx];
-                let mut w = weight_for_rank_with_exponent(pick.rank, picks.len(), exponent);
-                // Recency penalty: a pick already played today weighs less.
-                let played_today = counters.plays_on(&pick.track.id, today);
-                if played_today > 0 {
-                    w *= recency_factor.powi(played_today as i32);
-                }
+                let artist = artist_of(&pick.track);
+                let hours_since_last = counters
+                    .last_play_abs(&pick.track.id, cursor_abs)
+                    .map(|m| ((cursor_abs - m).max(0) as f64) / 60.0);
+                let mut score = score_track(
+                    &ScoreInputs {
+                        affinity: weight_for_rank_with_exponent(
+                            pick.rank,
+                            picks.len(),
+                            exponent,
+                        )
+                        .ln(),
+                        lifetime_plays: counters.lifetime_plays(&pick.track.id),
+                        plays_last_day: counters.plays_on(&pick.track.id, today),
+                        artist_plays_today: counters.artist_plays_today(&artist),
+                        hours_since_last,
+                        same_artist_as_prev: prev_artist == Some(artist.as_str()),
+                        is_library: false,
+                        context_fit: 0.0,
+                    },
+                    context,
+                );
                 if relax > 0 {
                     // Relaxed pass: the longest-unplayed pick is
                     // the most due. Age in hours, capped, as a
-                    // gentle multiplier on top of rank weight.
-                    let last = counters
-                        .records
-                        .iter()
-                        .filter(|r| r.track_id == pick.track.id)
-                        .map(|r| r.abs_minute())
-                        .max();
-                    let age_hours = last
-                        .map(|m| ((cursor_abs - m).max(0) as f64 / 60.0).min(48.0))
-                        .unwrap_or(48.0);
-                    w *= 1.0 + age_hours / 12.0;
+                    // gentle score bonus.
+                    let age_hours = hours_since_last.unwrap_or(48.0).min(48.0);
+                    score += (1.0 + age_hours / 12.0).ln();
                 }
-                (*idx, w)
+                // Softmax sampling weight at persona temperature.
+                (*idx, (score / temperature.max(0.05)).exp())
             })
             .collect();
         if let Some(idx) = weighted_draw(rng, &eligible) {
