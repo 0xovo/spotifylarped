@@ -31,25 +31,54 @@ Under the hood it plays through librespot, the open-source Spotify client librar
 
 ## Screenshots
 
-Screenshots from the app.
+### The switch
 
-<table>
-  <tr>
-    <td width="50%"><img src="assets/screenshots/switch.png" alt="The switch" /><br /><sub>The switch. One button, that is the whole home screen.</sub></td>
-    <td width="50%"><img src="assets/screenshots/picks.png" alt="Picks" /><br /><sub>Picks. Real search on your own account, ranked in the order you set.</sub></td>
-  </tr>
-  <tr>
-    <td><img src="assets/screenshots/plan.png" alt="The plan" /><br /><sub>The plan. It does the math against the recommended limits and tells you straight when a goal runs past them.</sub></td>
-    <td><img src="assets/screenshots/settings.png" alt="Settings" /><br /><sub>Settings. Listening, app and data, in three short groups.</sub></td>
-  </tr>
-  <tr>
-    <td><img src="assets/screenshots/wizard.png" alt="Setup wizard" /><br /><sub>The setup wizard. Four steps, copy buttons everywhere.</sub></td>
-    <td><img src="assets/screenshots/done.png" alt="Setup done" /><br /><sub>Setup done. Now you can larp your way through music.</sub></td>
-  </tr>
-  <tr>
-    <td colspan="2" align="center"><img src="assets/screenshots/preview.png" alt="A song preview playing in Picks" width="420" /><br /><sub>Song previews in Picks. Marvins Room is mid-preview here, so you can hear a track before it earns a spot.</sub></td>
-  </tr>
-</table>
+One button. That is the whole home screen.
+
+<div align="center">
+  <img src="assets/screenshots/switch.png" alt="The switch, on" width="420" />
+</div>
+
+### Picks
+
+Your top five artists, tracks, and albums, ranked in the order you set. Search runs on your own account, and song previews play right in the list.
+
+<div align="center">
+  <img src="assets/screenshots/picks.png" alt="Picks" width="420" />
+</div>
+
+### The plan
+
+Set a yearly minutes goal. The plan does the pacing math against the recommended limits and tells you straight when a goal runs past them.
+
+<div align="center">
+  <img src="assets/screenshots/plan.png" alt="The plan" width="420" />
+</div>
+
+### Settings
+
+Listening, app, and data. Three short groups, everything saves as you change it.
+
+<div align="center">
+  <img src="assets/screenshots/settings.png" alt="Settings" width="420" />
+</div>
+
+<details>
+<summary>Setup screens</summary>
+
+<br />
+
+Four steps, copy buttons everywhere. Done means the mask is on.
+
+<div align="center">
+  <img src="assets/screenshots/wizard.png" alt="Setup wizard" width="420" />
+  <br /><br />
+  <img src="assets/screenshots/done.png" alt="Setup done" width="420" />
+  <br /><br />
+  <img src="assets/screenshots/preview.png" alt="A song preview playing in Picks" width="420" />
+</div>
+
+</details>
 
 ## For accurate results
 
@@ -86,7 +115,7 @@ This is a joke app, not a stealth tool:
 
 ## Install
 
-No published releases yet. Tagged builds produce `.msi` (Windows), `.dmg` (macOS), and `.AppImage` / `.deb` (Linux) bundles in CI; until the first release, build from source below.
+Download the latest build from [Releases](https://github.com/0xovo/spotifylarped/releases/latest): Windows `.exe` / `.msi`, macOS `.dmg`, Linux `.AppImage` / `.deb`. Builds are unsigned, so Windows SmartScreen and macOS Gatekeeper will ask once. You need Spotify Premium and your own Spotify developer client ID; the setup wizard walks you through both.
 
 First run is a four-step setup: make a free Spotify developer app (the wizard has copy buttons for every field), paste your client ID, pass the test login, then sign in to playback. After that it is just the switch.
 
@@ -111,3 +140,7 @@ cd desktop && cargo tauri build              # the app
 Run `git config core.hooksPath .githooks` after cloning.
 
 Issues and pull requests welcome. Keep them focused, keep it cross-platform, and do not add anything that scrapes credentials or spoofs clients. MIT licensed.
+
+<div align="center">
+  <a href="https://larped.top"><img src="assets/footer-banner.png" alt="larped.top" width="100%" /></a>
+</div>
