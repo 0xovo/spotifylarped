@@ -7,6 +7,7 @@
     <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-1ED760?style=flat-square" alt="Windows | Linux | macOS" />
     <img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="MIT License" />
     <img src="https://img.shields.io/badge/status-totally%20listening-1ED760?style=flat-square" alt="totally listening" />
+    <a href="https://ko-fi.com/0xovo"><img src="https://img.shields.io/badge/Ko--fi-0xovo-1ED760?style=flat-square&logo=ko-fi&logoColor=black" alt="Ko-fi" /></a>
   </p>
 
   <img src="assets/walkthrough.gif" alt="Flip the switch, the mask drops, it is totally listening" width="336" />
@@ -28,6 +29,14 @@ No streaming farms, no password scraping, no dashboard with forty graphs. Your p
 4. **Real listening wins.** The second you play something yourself, Spotifylarped gets out of the way and waits until you have been done for a while.
 
 Under the hood it plays through librespot, the open-source Spotify client library, so the app itself is the playback device and no sound has to come out of your speakers. Artist and album search uses the official Web API with your own developer app (the setup wizard walks you through it, it takes two minutes). Track search and playback need none of that.
+
+## How the listening algorithm works
+
+Not a dumb loop. A sophisticated model of how a person actually listens: a persona fitted to you, day regimes, session moods, circadian timing, soft track scoring, and a skip hazard. Your account appears like normal listening, which in practice makes it hard to tell apart. No promises though.
+
+Automated looping breaks Spotify's artificial streaming rules; plays can be cleaned and accounts suspended. Your call.
+
+Private Session off while it plays, on for your real listening, or your picks will not move your stats.
 
 ## Screenshots
 
@@ -140,6 +149,14 @@ cd desktop && cargo tauri build              # the app
 Run `git config core.hooksPath .githooks` after cloning.
 
 Issues and pull requests welcome. Keep them focused, keep it cross-platform, and do not add anything that scrapes credentials or spoofs clients. MIT licensed.
+
+## Donate
+
+i'm broke gangy
+
+i need me some money for the panda buy dior drip
+
+[![Ko-fi](https://img.shields.io/badge/Ko--fi-0xovo-1ED760?style=flat-square&logo=ko-fi&logoColor=black)](https://ko-fi.com/0xovo)
 
 <div align="center">
   <a href="https://larped.top"><img src="assets/footer-banner.png" alt="larped.top" width="100%" /></a>
