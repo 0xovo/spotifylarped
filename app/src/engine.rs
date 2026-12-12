@@ -311,6 +311,14 @@ pub trait PlaybackEngine: SpotifyEngine {
     async fn current_playback(&self) -> Result<Option<PlaybackState>>;
     async fn play(&self, request: &PlayRequest, device_id: Option<&str>) -> Result<()>;
     async fn pause(&self, device_id: Option<&str>) -> Result<()>;
+    /// Give up the active Connect seat, not just pause on it.
+    /// Pausing alone leaves Spotify naming this device as the
+    /// player ("Playing on Spotifylarped") while the Switch is
+    /// off. Backends with a real disconnect override this; the
+    /// default is the plain pause.
+    async fn deactivate(&self) -> Result<()> {
+        self.pause(None).await
+    }
     async fn next_track(&self, device_id: Option<&str>) -> Result<()>;
     async fn previous_track(&self, device_id: Option<&str>) -> Result<()>;
     async fn seek(&self, position_ms: u64, device_id: Option<&str>) -> Result<()>;

@@ -375,6 +375,10 @@ where
         self.playback.pause(device_id).await
     }
 
+    async fn deactivate(&self) -> Result<()> {
+        self.playback.deactivate().await
+    }
+
     async fn next_track(&self, device_id: Option<&str>) -> Result<()> {
         self.playback.next_track(device_id).await
     }

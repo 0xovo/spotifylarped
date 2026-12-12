@@ -1730,3 +1730,93 @@ body.win-idle .now-bar i { transition: none; }
 .pick-moves button:hover, .pick-x:hover { opacity: 1; }
 .results .row { padding-left: 40px; }
 @media (max-width: 380px) { .results .row { padding-left: 32px; } }
+
+/* plan: flat like Picks. One big number on the background, plain
+   text presets, hairlines only. No boxed card, no pill chips. */
+.plan-title {
+  font-size: 30px; font-weight: 800; letter-spacing: -0.03em;
+  line-height: 1.1; margin: 0;
+}
+.plan-sub { color: var(--muted); font-size: 14px; font-weight: 500; margin: 4px 0 0; }
+.plan-goal {
+  background: none; border: none; border-radius: 0;
+  padding: 0; margin: 40px 0 0;
+}
+.plan-goal .goalctl-label {
+  color: var(--muted); font-size: 14px; font-weight: 700;
+  text-transform: none; letter-spacing: 0;
+}
+.goal-hero { gap: 8px; margin-top: 4px; }
+.goal-hero .goal-readout { text-align: left; padding: 0; }
+.plan-goal [data-goal-value] {
+  font-family: "Montserrat", system-ui, sans-serif;
+  font-size: 56px; font-weight: 800; letter-spacing: -0.03em;
+  line-height: 1.05; font-variant-numeric: tabular-nums;
+}
+.plan-goal .goal-unit { display: block; font-size: 14px; font-weight: 600; margin: 2px 0 0; }
+.goal-step {
+  width: 44px; height: 44px; border: none; background: none;
+  color: var(--muted); font-size: 24px; font-weight: 700;
+}
+.goal-step:hover { color: var(--ink); }
+.plan-goal .goal-exact { margin-top: 8px; }
+.plan-goal .goal-track { margin-top: 16px; }
+.plan-goal .goal-slider::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; }
+.plan-goal .goal-slider::-webkit-slider-thumb {
+  width: 24px; height: 24px; border: none; margin-top: -10px;
+}
+.plan-goal .goal-slider::-moz-range-track { height: 4px; border-radius: 2px; }
+.plan-goal .goal-slider::-moz-range-thumb { width: 24px; height: 24px; border: none; }
+.plan-goal .goal-scale { margin-top: 0; font-size: 12px; }
+.goal-chips { gap: 28px; margin-top: 20px; }
+.goal-chips button {
+  flex: none; min-height: 44px; padding: 8px 0 10px;
+  font-family: "Montserrat", system-ui, sans-serif;
+  font-size: 15px; font-weight: 700; color: var(--muted);
+  background: none; border: none; border-radius: 0;
+  border-bottom: 3px solid transparent;
+}
+.goal-chips button:hover { color: var(--ink); }
+.goal-chips button.active { color: var(--ink); border-bottom-color: var(--green); }
+.plan-goal .goal-note { margin: 16px 0 0; font-size: 13.5px; }
+.plan-daily {
+  text-align: left; font-size: 20px; font-weight: 800;
+  letter-spacing: -0.01em; line-height: 1.3;
+  margin: 40px 0 0; padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+.plan-progress { margin-top: 24px; }
+.plan-bar {
+  height: 4px; border-radius: 2px;
+  background: var(--line); border: none;
+}
+.plan-bar-fill { border-radius: 2px; }
+.plan-progress-line {
+  text-align: left; margin-top: 12px;
+  font-size: 13.5px; font-variant-numeric: tabular-nums;
+}
+#plan-details-toggle { margin-top: 32px; }
+#plan-details { margin-top: 0; padding-top: 16px; }
+#plan-details p { font-size: 14.5px; line-height: 1.6; max-width: none; }
+.plan-detail-rows { margin-top: 16px; }
+.plan-detail-rows .drow { padding: 14px 0; }
+.plan-detail-rows .drow > span:first-child { font-size: 14px; }
+.plan-detail-rows .dval {
+  font-family: "Montserrat", system-ui, sans-serif;
+  font-size: 15px; font-weight: 800;
+}
+.plan-status { font-size: 15px; font-weight: 800; color: var(--green); }
+.plan-status.stretched { color: var(--warn); }
+.plan-status.above { color: var(--danger); }
+.caps-row {
+  justify-content: flex-start; gap: 8px 24px;
+  margin-top: 24px; padding-top: 16px;
+  font-family: "Montserrat", system-ui, sans-serif;
+  font-size: 13px; font-weight: 600;
+}
+.caps-row span { text-align: left; }
+@media (max-width: 380px) {
+  .plan-goal [data-goal-value] { font-size: 44px; }
+  .goal-chips { gap: 20px; }
+  .plan-daily { font-size: 18px; }
+}

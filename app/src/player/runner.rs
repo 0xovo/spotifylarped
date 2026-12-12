@@ -267,9 +267,16 @@ impl<'a, E: PlaybackEngine, R: TokenRefresher> SessionRunner<'a, E, R> {
         };
         let engine = self.engine;
         let pb = self.with_policy(now_secs, || engine.current_playback()).await?;
-        // A snapshot stamped minutes ago is a stop that already
-        // happened: the clock runs from the stamp, not from now.
+        // A paused snapshot stamped minutes ago is a stop that
+        // already happened: the clock runs from the stamp, not
+        // from now. A playing snapshot is never stale, however
+        // old its stamp: a long track sends no cluster updates,
+        // so the stamp ages while he is still listening, and
+        // treating that as a stop resumed over his music.
         let stale_secs = pb.as_ref().and_then(|pb| {
+            if pb.is_playing {
+                return None;
+            }
             pb.timestamp_ms
                 .map(|ts| ((wall_now_ms - ts).max(0) / 1000) as u64)
                 .filter(|age| *age > 120)
@@ -281,11 +288,24 @@ impl<'a, E: PlaybackEngine, R: TokenRefresher> SessionRunner<'a, E, R> {
                 .unwrap_or(false)
                 || (pb.device_id.is_some() && pb.device_id != self.device_id)
         });
-        match foreign {
-            Some(pb) if pb.is_playing && stale_secs.is_none() => {
+        // Any playing snapshot while yielded is him listening,
+        // including a pick track he pressed play on himself:
+        // the clock resets, every time he plays.
+        let playing = pb.as_ref().filter(|pb| pb.is_playing);
+        match playing.or(foreign) {
+            Some(pb) if pb.is_playing => {
                 let source = self.yield_source(pb);
-                let pb_owned = pb.clone();
-                self.maybe_hand_back(&pb_owned, source, now_secs).await;
+                // Hand back only a foreign track on our device.
+                // A pick he resumed himself stays where he put it.
+                if pb
+                    .track_uri
+                    .as_deref()
+                    .map(|uri| !self.is_ours(uri))
+                    .unwrap_or(false)
+                {
+                    let pb_owned = pb.clone();
+                    self.maybe_hand_back(&pb_owned, source, now_secs).await;
+                }
                 if self.foreign_stopped_at_secs.is_some()
                     || self
                         .last_foreign
@@ -616,10 +636,13 @@ impl<'a, E: PlaybackEngine, R: TokenRefresher> SessionRunner<'a, E, R> {
             // A snapshot stamped minutes ago is not live listening,
             // whatever is_playing claims. Spotify's own timestamp
             // decides; no timestamp means no staleness claim.
-            let stale = pb
-                .timestamp_ms
-                .map(|ts| wall_now_ms - ts > 120_000)
-                .unwrap_or(false);
+            // Only a paused snapshot can be stale. A playing one
+            // is live listening however old its stamp is.
+            let stale = !pb.is_playing
+                && pb
+                    .timestamp_ms
+                    .map(|ts| wall_now_ms - ts > 120_000)
+                    .unwrap_or(false);
             let source = self.yield_source(pb);
             if foreign && stale {
                 eprintln!(
@@ -864,10 +887,11 @@ impl<'a, E: PlaybackEngine, R: TokenRefresher> SessionRunner<'a, E, R> {
                     anchor
                         + (now_secs.saturating_sub(self.wall_anchor_secs) as i64) * 1000
                 });
-                let stale = match (pb.timestamp_ms, wall_now_ms) {
-                    (Some(ts), Some(wall)) => wall - ts > 120_000,
-                    _ => false,
-                };
+                let stale = !pb.is_playing
+                    && match (pb.timestamp_ms, wall_now_ms) {
+                        (Some(ts), Some(wall)) => wall - ts > 120_000,
+                        _ => false,
+                    };
                 if stale {
                     eprintln!(
                         "session: ignoring stale displacement snapshot track={:?} device={:?} timestamp_ms={:?}",
@@ -1641,12 +1665,14 @@ mod tests {
 
     #[tokio::test]
     async fn stale_foreign_snapshot_is_taken_over() {
-        // is_playing claims true, but Spotify stamped the snapshot
-        // three minutes ago: he stopped, the state is stale. His
-        // flip must not wait 15 minutes for a stop that happened.
+        // Paused, and Spotify stamped the snapshot three minutes
+        // ago: he stopped, the state is stale. His flip must not
+        // wait 15 minutes for a stop that happened. A playing
+        // snapshot is never stale this way (see the AFK tests):
+        // a long track sends no updates while he listens.
         let engine = MockEngine::new();
         engine.set_devices(vec![device("d1", true)]);
-        let mut pb = playback(Some("spotify:track:not-ours"), Some("d1"), true);
+        let mut pb = playback(Some("spotify:track:not-ours"), Some("d1"), false);
         pb.timestamp_ms = Some(WALL - 180_000);
         pb.progress_ms = Some(42_000);
         engine.set_playback(Some(pb));
@@ -1784,6 +1810,67 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(out, Some(SessionState::Starting));
+    }
+
+    #[tokio::test]
+    async fn afk_clock_resets_on_long_track_with_old_stamp() {
+        // He plays a long track on his phone: no cluster updates,
+        // so the snapshot stamp ages past the stale window while
+        // he is still listening. That must reset the AFK clock,
+        // never read as a stop three minutes ago.
+        let engine = MockEngine::new();
+        engine.set_devices(vec![device("d1", true)]);
+        engine.set_playback(Some(playback(
+            Some("spotify:track:not-ours"),
+            Some("phone"),
+            true,
+        )));
+        let mut r = runner(&engine, None, make_playlist(3));
+        r.start(0, None, false, WALL).await.unwrap();
+        let delay = PlayerConfig::default().afk_resume_delay_secs;
+        // Pause: clock starts.
+        engine.set_playback(Some(playback(
+            Some("spotify:track:not-ours"),
+            Some("phone"),
+            false,
+        )));
+        assert!(r.resume_if_clear(100, WALL).await.unwrap().is_none());
+        // He plays again; the snapshot is stamped 10 minutes old.
+        let mut pb = playback(Some("spotify:track:not-ours"), Some("phone"), true);
+        pb.timestamp_ms = Some(WALL - 600_000);
+        engine.set_playback(Some(pb));
+        let at = 100 + delay - 10;
+        assert!(r.resume_if_clear(at, WALL).await.unwrap().is_none());
+        assert_eq!(r.resume_wait_secs(at), None);
+        assert!(engine.calls_starting_with("play").is_empty());
+    }
+
+    #[tokio::test]
+    async fn afk_clock_resets_when_he_plays_a_pick_himself() {
+        // Yielded, then he presses play on a pick track on our
+        // device. Ours by URI, his by action: the clock resets
+        // and nothing resumes over him.
+        let engine = MockEngine::new();
+        engine.set_devices(vec![device("d1", true)]);
+        engine.set_playback(Some(playback(
+            Some("spotify:track:not-ours"),
+            Some("phone"),
+            true,
+        )));
+        let mut r = runner(&engine, None, make_playlist(3));
+        r.start(0, None, false, WALL).await.unwrap();
+        let delay = PlayerConfig::default().afk_resume_delay_secs;
+        engine.set_playback(Some(playback(
+            Some("spotify:track:not-ours"),
+            Some("phone"),
+            false,
+        )));
+        assert!(r.resume_if_clear(100, WALL).await.unwrap().is_none());
+        engine.set_playback(Some(playback(Some(&uri(0)), Some("d1"), true)));
+        let at = 100 + delay - 10;
+        assert!(r.resume_if_clear(at, WALL).await.unwrap().is_none());
+        assert_eq!(r.resume_wait_secs(at), None);
+        assert!(engine.calls_starting_with("play").is_empty());
     }
 
     fn temp_store(tag: &str) -> (SchedulerStore, std::path::PathBuf) {

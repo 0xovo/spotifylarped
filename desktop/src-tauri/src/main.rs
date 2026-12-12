@@ -2725,7 +2725,7 @@ async fn run_session(
         Err(e) => {
             eprintln!("session: start failed: {e}");
             // A halt must not leave playback running unmanaged.
-            let _ = engine.pause(None).await;
+            let _ = engine.deactivate().await;
             emit(halt_dto(&e, &backend));
             return;
         }
@@ -2742,7 +2742,7 @@ async fn run_session(
             // owns the player; flip off must never leave audio running.
             if !backend.session.lock().unwrap().on {
                 eprintln!("session: stale loop gen {session_gen} pausing and exiting");
-                let _ = engine.pause(None).await;
+                let _ = engine.deactivate().await;
             } else {
                 eprintln!("session: stale loop gen {session_gen} exiting silently");
             }
@@ -2754,14 +2754,14 @@ async fn run_session(
             // here means time ran past the end some other way.
             eprintln!("session: active hours over, pausing and ending session");
             backend.force_start.store(false, Ordering::SeqCst);
-            let _ = engine.pause(None).await;
+            let _ = engine.deactivate().await;
             emit(off_dto(&backend, "Active hours are over. Flip on again tonight."));
             return;
         }
         if cancel.load(Ordering::SeqCst) {
             eprintln!("session: flip off, pausing and ending session");
             backend.force_start.store(false, Ordering::SeqCst);
-            let _ = engine.pause(None).await;
+            let _ = engine.deactivate().await;
             emit(off_dto(&backend, "Flip on when you go to bed or step away."));
             return;
         }
@@ -2834,11 +2834,8 @@ async fn run_session(
             }
             Ok(SessionState::Interrupted { reason, at_secs }) => {
                 let force = backend.force_start.swap(false, Ordering::SeqCst);
-                if force || runner.can_resume(now) {
-                    eprintln!(
-                        "session: resuming now (force={force}, afk elapsed={})",
-                        runner.can_resume(now)
-                    );
+                if force {
+                    eprintln!("session: resuming now (force={force})");
                     resolved_device = None;
                     match runner
                         .start(now, None, force, chrono::Utc::now().timestamp_millis())
@@ -2867,7 +2864,7 @@ async fn run_session(
                         }
                         Err(e) => {
                             eprintln!("session: resume failed: {e}");
-                            let _ = engine.pause(None).await;
+                            let _ = engine.deactivate().await;
                             emit(halt_dto(&e, &backend));
                             return;
                         }
@@ -2912,7 +2909,7 @@ async fn run_session(
                         }
                         Err(e) => {
                             eprintln!("session: yield check failed: {e}");
-                            let _ = engine.pause(None).await;
+                            let _ = engine.deactivate().await;
                             emit(halt_dto(&e, &backend));
                             return;
                         }
@@ -2920,7 +2917,7 @@ async fn run_session(
                 }
             }
             Ok(SessionState::Halted { reason }) => {
-                let _ = engine.pause(None).await;
+                let _ = engine.deactivate().await;
                 emit(session_dto(
                     &backend,
                     false,
@@ -2934,6 +2931,7 @@ async fn run_session(
             }
             Ok(SessionState::Completed) => {
                 eprintln!("session: completed");
+                let _ = engine.deactivate().await;
                 emit(off_dto(&backend, "Session done for today. The Larber clocked out."));
                 return;
             }
@@ -2966,7 +2964,7 @@ async fn run_session(
                     continue;
                 }
                 eprintln!("session: tick failed: {e}");
-                let _ = engine.pause(None).await;
+                let _ = engine.deactivate().await;
                 emit(halt_dto(&e, &backend));
                 return;
             }

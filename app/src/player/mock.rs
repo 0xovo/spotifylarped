@@ -308,6 +308,11 @@ impl PlaybackEngine for MockEngine {
         self.maybe_fail("pause")
     }
 
+    async fn deactivate(&self) -> Result<()> {
+        self.log("deactivate".to_string());
+        self.maybe_fail("deactivate")
+    }
+
     async fn next_track(&self, device_id: Option<&str>) -> Result<()> {
         self.log(format!("next@{}", device_id.unwrap_or("-")));
         self.maybe_fail("next")

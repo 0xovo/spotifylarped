@@ -257,9 +257,10 @@
     </section>
 
     <section class="screen hidden" id="screen-plan">
-      <h1>Plan</h1>
+      <h1 class="plan-title">Plan</h1>
+      <p class="plan-sub">your year, paced.</p>
       <div class="goalctl plan-goal" data-goalctl data-input="target-input">
-        <span class="goalctl-label">Yearly goal</span>
+        <span class="goalctl-label">yearly goal</span>
         <div class="goal-hero">
           <button type="button" class="goal-step" data-goal-step="-1000" aria-label="Goal down 1,000">-</button>
           <button type="button" class="goal-readout" data-goal-readout><span data-goal-value>0</span><span class="goal-unit">minutes</span></button>
@@ -289,7 +290,7 @@
         <p class="hint" id="plan-window"></p>
         <p id="plan-body"></p>
         <div class="plan-detail-rows">
-          <div class="drow"><span>Status</span><span class="tag" id="plan-tag">Feasible</span></div>
+          <div class="drow"><span>Status</span><span class="plan-status" id="plan-tag">On pace</span></div>
           <div class="drow"><span>Active days</span><span class="dval" id="stat-days">0</span></div>
           <div class="drow"><span>Nov 15 max</span><span class="dval" id="stat-max">0</span></div>
         </div>

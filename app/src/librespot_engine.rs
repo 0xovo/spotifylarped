@@ -333,14 +333,13 @@ pub fn displacement_playback(
     wall_now_ms: i64,
 ) -> Option<PlaybackState> {
     let pb = cluster_playback(snap, own_device_id)?;
-    if local_playing {
-        let stale = snap
-            .timestamp_ms
-            .map(|ts| wall_now_ms - ts > 120_000)
-            .unwrap_or(false);
-        if !snap.is_playing || stale {
-            return None;
-        }
+    if local_playing && !snap.is_playing {
+        // A paused cluster claim never displaces our playing
+        // player, however fresh. A playing claim always does,
+        // however old its stamp: a long track sends no cluster
+        // updates, so the stamp ages while he is still listening.
+        let _ = wall_now_ms;
+        return None;
     }
     Some(pb)
 }
@@ -1180,6 +1179,18 @@ impl PlaybackEngine for LibrespotEngine {
         }
     }
 
+    async fn deactivate(&self) -> Result<()> {
+        eprintln!("player: disconnect issued, giving up the active seat");
+        // Disconnect pauses and marks the device inactive, so
+        // Spotify stops naming it as the player. The session and
+        // cluster listener stay up; the next load re-activates.
+        self.spirc
+            .disconnect(true)
+            .map_err(|e| backend_err("disconnect", e))?;
+        self.shared.lock().unwrap().is_playing = false;
+        Ok(())
+    }
+
     async fn pause(&self, device_id: Option<&str>) -> Result<()> {
         self.check_device(device_id)?;
         eprintln!("player: pause issued");
@@ -1373,9 +1384,11 @@ mod tests {
         snap.is_playing = true;
         snap.timestamp_ms = Some(wall - 1_000);
         assert!(displacement_playback(&snap, "ours", true, wall).is_some());
-        // Stale playing claim: he stopped minutes ago, local wins.
+        // Old-stamped playing claim still wins: a long track
+        // sends no cluster updates while he is still listening,
+        // so the stamp ages mid-song. Playing is playing.
         snap.timestamp_ms = Some(wall - 900_000);
-        assert!(displacement_playback(&snap, "ours", true, wall).is_none());
+        assert!(displacement_playback(&snap, "ours", true, wall).is_some());
     }
 
     #[test]

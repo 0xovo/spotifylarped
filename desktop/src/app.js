@@ -1215,8 +1215,9 @@ async function loadPlan() {
   const plan = await invoke("get_plan");
   if (plan.recommended_pace_total) goalTick = plan.recommended_pace_total;
   const tag = $("plan-tag");
-  tag.textContent = plan.status[0].toUpperCase() + plan.status.slice(1);
-  tag.className = "tag" + (plan.status === "stretched" ? " stretched" : plan.status === "above_limit" ? " infeasible" : "");
+  const statusWords = { feasible: "On pace", stretched: "Stretched", above_limit: "Above the limit" };
+  tag.textContent = statusWords[plan.status] || plan.status.replace(/_/g, " ");
+  tag.className = "plan-status" + (plan.status === "stretched" ? " stretched" : plan.status === "above_limit" ? " above" : "");
   $("plan-daily").textContent = fmt(plan.per_day ?? 0) + " min a day. " + plan.headline;
   const total = plan.logged + plan.remaining;
   $("plan-bar-fill").style.width = (total > 0 ? Math.min(100, (plan.logged / total) * 100) : 0) + "%";
@@ -2143,6 +2144,8 @@ function wireGoal(ctl) {
     tick.style.left = goalPos(goalTick);
     cap.style.left = goalPos(goalTick);
     slider.value = Math.min(v, GOAL_MAX);
+    ctl.querySelectorAll("[data-goal-chip]").forEach((chip) =>
+      chip.classList.toggle("active", Number(chip.getAttribute("data-goal-chip")) === v));
   };
   const isPlan = input.id === "target-input";
   slider.addEventListener("input", () => {
