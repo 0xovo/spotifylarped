@@ -319,6 +319,32 @@ pub struct ClusterSnapshot {
 /// Cluster view as a playback snapshot, when playback lives on a
 /// device that is not ours. None when we hold the seat (the local
 /// player snapshot is the truth then) or nobody does.
+/// Displacement snapshot, unless our own player is actually
+/// playing and the cluster claim is paused or stale. After an AFK
+/// resume the cluster can keep naming his device with a paused
+/// track stamped minutes ago while our load is already playing;
+/// returning that stale claim forever froze the UI on Paused for
+/// you while music played (live 2026-12-12). A fresh cluster claim
+/// that he is playing elsewhere still wins: that is displacement.
+pub fn displacement_playback(
+    snap: &ClusterSnapshot,
+    own_device_id: &str,
+    local_playing: bool,
+    wall_now_ms: i64,
+) -> Option<PlaybackState> {
+    let pb = cluster_playback(snap, own_device_id)?;
+    if local_playing {
+        let stale = snap
+            .timestamp_ms
+            .map(|ts| wall_now_ms - ts > 120_000)
+            .unwrap_or(false);
+        if !snap.is_playing || stale {
+            return None;
+        }
+    }
+    Some(pb)
+}
+
 pub fn cluster_playback(snap: &ClusterSnapshot, own_device_id: &str) -> Option<PlaybackState> {
     if snap.active_device_id.is_empty() || snap.active_device_id == own_device_id {
         return None;
@@ -1064,7 +1090,14 @@ impl PlaybackEngine for LibrespotEngine {
         // stopped player last held. This is what lets the runner
         // yield instantly and track his stop for the AFK clock.
         if let Some(snap) = &sh.cluster {
-            if let Some(pb) = cluster_playback(snap, &self.device_id) {
+            let wall_now_ms = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_millis() as i64)
+                .unwrap_or(0);
+            let local_playing = sh.is_playing && sh.loaded_uri.is_some();
+            if let Some(pb) =
+                displacement_playback(snap, &self.device_id, local_playing, wall_now_ms)
+            {
                 return Ok(Some(pb));
             }
         }
@@ -1317,6 +1350,32 @@ mod tests {
         // Nobody holds it: nothing to yield to.
         let idle = ClusterSnapshot::default();
         assert!(cluster_playback(&idle, "ours").is_none());
+    }
+
+    #[test]
+    fn stale_paused_cluster_does_not_override_local_playing() {
+        let wall = 1_700_000_000_000i64;
+        let mut snap = ClusterSnapshot {
+            active_device_id: "fedora".into(),
+            device_name: Some("fedora".into()),
+            track_uri: Some("spotify:track:sometimes".into()),
+            track_name: Some("Sometimes".into()),
+            is_playing: false,
+            progress_ms: Some(1_114),
+            timestamp_ms: Some(wall - 900_000),
+        };
+        // Our load is playing: local truth wins over the stale claim.
+        assert!(displacement_playback(&snap, "ours", true, wall).is_none());
+        // Not playing locally: the claim is the AFK evidence.
+        assert!(displacement_playback(&snap, "ours", false, wall).is_some());
+        // Fresh and playing elsewhere: real displacement wins even
+        // while our player has not stopped yet.
+        snap.is_playing = true;
+        snap.timestamp_ms = Some(wall - 1_000);
+        assert!(displacement_playback(&snap, "ours", true, wall).is_some());
+        // Stale playing claim: he stopped minutes ago, local wins.
+        snap.timestamp_ms = Some(wall - 900_000);
+        assert!(displacement_playback(&snap, "ours", true, wall).is_none());
     }
 
     #[test]

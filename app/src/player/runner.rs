@@ -108,6 +108,11 @@ pub struct SessionRunner<'a, E: PlaybackEngine, R: TokenRefresher> {
     /// If he deliberately transfers that same track back onto our
     /// device, that is his choice: never bounce it again.
     handed_back_track: Option<String>,
+    /// Wall-clock anchor from the last start/resume check, so tick
+    /// can tell a stale cluster snapshot (stamped minutes ago) from
+    /// live displacement without a new clock parameter.
+    wall_anchor_ms: Option<i64>,
+    wall_anchor_secs: u64,
 }
 
 /// Evidence for one foreign snapshot, names included so the UI can
@@ -157,6 +162,8 @@ impl<'a, E: PlaybackEngine, R: TokenRefresher> SessionRunner<'a, E, R> {
             observed_loading: false,
             volume_applied: false,
             handed_back_track: None,
+            wall_anchor_ms: None,
+            wall_anchor_secs: 0,
         }
     }
 
@@ -252,6 +259,8 @@ impl<'a, E: PlaybackEngine, R: TokenRefresher> SessionRunner<'a, E, R> {
         now_secs: u64,
         wall_now_ms: i64,
     ) -> Result<Option<SessionState>> {
+        self.wall_anchor_ms = Some(wall_now_ms);
+        self.wall_anchor_secs = now_secs;
         let (reason, at_secs) = match self.state {
             SessionState::Interrupted { reason, at_secs } => (reason, at_secs),
             _ => return Ok(None),
@@ -549,6 +558,8 @@ impl<'a, E: PlaybackEngine, R: TokenRefresher> SessionRunner<'a, E, R> {
         force: bool,
         wall_now_ms: i64,
     ) -> Result<SessionState> {
+        self.wall_anchor_ms = Some(wall_now_ms);
+        self.wall_anchor_secs = now_secs;
         eprintln!(
             "session: start requested playlist={} force={force} at={now_secs}s",
             self.playlist.len()
@@ -842,9 +853,45 @@ impl<'a, E: PlaybackEngine, R: TokenRefresher> SessionRunner<'a, E, R> {
 
         if let (Some(theirs), Some(ours)) = (&pb.device_id, &self.device_id) {
             if theirs != ours && (pb.is_playing || pb.track_uri.is_some()) {
+                // A snapshot stamped minutes ago is not displacement,
+                // it is the leftover start() already took over from
+                // (live 2026-12-12: resume played, then this stale
+                // paused snapshot re-yielded 1s later and the screen
+                // stayed Paused for you while the queue played).
+                // Wait for the cluster to name the real seat; a load
+                // that never lands still stalls honestly.
+                let wall_now_ms = self.wall_anchor_ms.map(|anchor| {
+                    anchor
+                        + (now_secs.saturating_sub(self.wall_anchor_secs) as i64) * 1000
+                });
+                let stale = match (pb.timestamp_ms, wall_now_ms) {
+                    (Some(ts), Some(wall)) => wall - ts > 120_000,
+                    _ => false,
+                };
+                if stale {
+                    eprintln!(
+                        "session: ignoring stale displacement snapshot track={:?} device={:?} timestamp_ms={:?}",
+                        pb.track_uri, pb.device_id, pb.timestamp_ms
+                    );
+                    if self.stall_due(now_secs) {
+                        return self
+                            .handle_stall(now_secs, "stale displacement, load never landed")
+                            .await;
+                    }
+                    return Ok(self.state.clone());
+                }
                 // Displacement: playback lives on his device now,
                 // playing or already paused there. Yield this tick;
-                // never re-activate over him.
+                // never re-activate over him. Pause our own player
+                // too: yielding in state only left the queue playing
+                // behind a Paused-for-you screen.
+                let engine = self.engine;
+                if let Err(err) = self
+                    .with_policy(now_secs, || engine.pause(None))
+                    .await
+                {
+                    eprintln!("session: pausing our player on yield failed: {err}");
+                }
                 self.interrupt(
                     InterruptReason::UserDeviceSwitch,
                     now_secs,
@@ -1312,6 +1359,34 @@ mod tests {
             } => {}
             other => panic!("expected Interrupted(UserDeviceSwitch), got {other:?}"),
         }
+    }
+
+    #[tokio::test]
+    async fn stale_displacement_after_resume_does_not_reyield() {
+        // Live 2026-12-12: AFK resume took over from a stale paused
+        // snapshot on his device and issued play; the next tick saw
+        // that same stale snapshot, re-yielded, and the screen stayed
+        // Paused for you while the queue actually played. The stale
+        // snapshot must be ignored until the cluster names us, then
+        // the session reads Running.
+        let engine = started_engine();
+        let mut r = runner(&engine, None, make_playlist(3));
+        r.start(0, None, false, WALL).await.unwrap();
+        let mut stale = playback(
+            Some("spotify:track:sometimes"),
+            Some("fedora"),
+            false,
+        );
+        stale.timestamp_ms = Some(WALL - 900_000);
+        engine.set_playback(Some(stale));
+        let state = r.tick(1, None, date(), 1200).await.unwrap();
+        assert_eq!(state, SessionState::Starting);
+        assert!(engine.calls_starting_with("pause").is_empty());
+        // Cluster catches up: our track playing on our device.
+        engine.set_playback(Some(playback(Some(&uri(0)), Some("d1"), true)));
+        let state = r.tick(2, None, date(), 1200).await.unwrap();
+        assert_eq!(state, SessionState::Running);
+        assert!(r.observed_playing());
     }
 
     #[tokio::test]
