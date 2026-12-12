@@ -36,6 +36,8 @@ Not a dumb loop. A sophisticated model of how a person actually listens: a perso
 
 Automated looping breaks Spotify's artificial streaming rules; plays can be cleaned and accounts suspended. Your call.
 
+The full research is published in [docs/research](docs/research/README.md), as markdown and PDF: listening habits and the seven listener archetypes, algorithm evolution, risk and rules, and the engine research.
+
 Private Session off while it plays, on for your real listening, or your picks will not move your stats.
 
 ## Screenshots
