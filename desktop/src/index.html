@@ -232,28 +232,26 @@
 
     <section class="screen hidden" id="screen-picks">
       <div class="picks-head">
-        <h1 id="picks-title">Pick 5 favourite artists</h1>
-        <div class="pick-tabs">
+        <h1 id="picks-title">your top artists</h1>
+        <div class="picks-subrow">
+          <p class="picks-sub" id="picks-sub">pick five, in order</p>
+          <button class="text-action hidden" id="pick-surprise">Surprise me</button>
+        </div>
+        <div class="pick-tabs" role="tablist">
           <button class="ptab active" data-kind="artist">Artists <span class="ptab-n" data-ptab-n="artist"></span></button>
           <button class="ptab" data-kind="track">Tracks <span class="ptab-n" data-ptab-n="track"></span></button>
           <button class="ptab" data-kind="album">Albums <span class="ptab-n" data-ptab-n="album"></span></button>
         </div>
-        <div class="pick-count">
-          <span class="slots" id="pick-slots"><span></span><span></span><span></span><span></span><span></span></span>
-          <span class="count-words" id="pick-count-words">0 of 5</span>
-          <button class="text-action hidden" id="pick-surprise">Surprise me</button>
-        </div>
         <div class="search-wrap"><svg class="search-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input type="search" id="search-input" placeholder="Search artists"></div>
         <p class="picks-note hidden" id="picks-note" role="alert"></p>
-        <div class="chips" id="pick-chips"></div>
       </div>
+      <div class="pick-list" id="pick-chips"></div>
       <div class="locked hidden" id="search-locked"></div>
       <div class="results" id="search-results"></div>
       <div id="top-stuff" class="hidden">
-        <h2 class="sub">Your top stuff</h2>
-        <p class="toplabel">Top artists</p>
+        <p class="toplabel">suggested artists</p>
         <div class="results" id="top-artists"></div>
-        <p class="toplabel">Top tracks</p>
+        <p class="toplabel">suggested tracks</p>
         <div class="results" id="top-tracks"></div>
       </div>
     </section>

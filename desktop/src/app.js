@@ -5,6 +5,7 @@ const { listen } = window.__TAURI__.event;
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const fmt = (n) => Number(n).toLocaleString("en-US");
+const ICO_PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
 const ICO_CHECK = '<svg class="ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l5 5L19.5 7"/></svg>';
 const ICO_CHEV_R = '<svg class="btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg>';
 const ICO_SUN = '<svg class="theme-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5 5l1.6 1.6M17.4 17.4L19 19M19 5l-1.6 1.6M6.6 17.4L5 19"/></svg>';
@@ -895,13 +896,13 @@ function paintPreview() {
     cover.setAttribute("aria-label", active ? "Stop preview" : "Play preview");
     const row = cover.closest(".row");
     if (row) row.classList.toggle("playing", playing);
-    const chip = cover.closest(".chip");
+    const chip = cover.closest(".pick-row");
     if (chip) chip.classList.toggle("playing", playing);
   });
   paintPreviewProgress();
 }
 function paintPreviewProgress() {
-  const bar = document.querySelector(".row.playing .art-prog i, .chip.playing .art-prog i");
+  const bar = document.querySelector(".row.playing .art-prog i, .pick-row.playing .art-prog i");
   if (!bar || previewState.status !== "playing") return;
   const f = Math.min(1, (Date.now() - previewStartedAt) / previewDurationMs);
   bar.style.width = (f * 100).toFixed(1) + "%";
@@ -990,30 +991,28 @@ function renderPicks() {
     el.textContent = (counts[el.getAttribute("data-ptab-n")] || 0) + "/5";
   });
   const n = counts[activeKind] || 0;
-  $("picks-title").textContent = n >= 5
-    ? "Five. Solid taste."
-    : "Pick 5 favourite " + KIND_PLURAL[activeKind];
-  $("pick-slots").querySelectorAll("span").forEach((s, i) =>
-    s.classList.toggle("filled", i < n));
-  $("pick-count-words").textContent = n + " of 5";
+  $("picks-title").textContent = "your top " + KIND_PLURAL[activeKind];
+  $("picks-sub").textContent = n >= 5
+    ? "five. solid taste."
+    : n + " of 5 picked, order is weight";
   const pool = surprisePool();
   $("pick-surprise").classList.toggle("hidden", !(n < 5 && pool.length > 0));
   const list = picks.map((p, i) => ({ p, i })).filter(({ p }) => p.kind === activeKind);
   $("pick-chips").innerHTML = list.length === 0
-    ? '<span class="chips-empty">No picks yet.</span>'
+    ? '<p class="pick-empty">No picks yet. Search below.</p>'
     : list.map(({ p, i }, rank) => `
-    <span class="chip">
-      <span class="chip-rank">${rank + 1}</span>
+    <div class="pick-row">
+      <span class="pick-rank${rank === 0 ? " first" : ""}">${rank + 1}</span>
       ${p.kind === "track"
-        ? `<button type="button" class="chip-cover${coverHasPreview(p) ? " has-preview" : ""}" data-cover-preview="${esc(p.id)}" aria-label="Play preview">${p.image_url ? `<img class="chip-art" data-art="${esc(p.image_url)}" src="assets/logo.svg" alt="">` : `<span class="chip-art chip-art-ph"><img src="assets/logo.svg" alt=""></span>`}${coverGlyphHTML(p)}</button>`
-        : p.image_url ? `<img class="chip-art ${p.kind === "artist" ? "round" : ""}" data-art="${esc(p.image_url)}" src="assets/logo.svg" alt="">` : ""}
-      <span class="chip-name">${esc(p.name)}</span>
-      <span class="chip-moves">
+        ? `<button type="button" class="pick-cover${coverHasPreview(p) ? " has-preview" : ""}" data-cover-preview="${esc(p.id)}" aria-label="Play preview">${p.image_url ? `<img class="pick-art" data-art="${esc(p.image_url)}" src="assets/logo.svg" alt="">` : `<span class="pick-art pick-art-ph"><img src="assets/logo.svg" alt=""></span>`}${coverGlyphHTML(p)}</button>`
+        : p.image_url ? `<img class="pick-art" data-art="${esc(p.image_url)}" src="assets/logo.svg" alt="">` : `<span class="pick-art pick-art-ph"><img src="assets/logo.svg" alt=""></span>`}
+      <span class="pick-meta"><span class="pick-name">${esc(p.name)}</span>${p.subtitle ? `<span class="pick-sub">${esc(p.subtitle)}</span>` : ""}</span>
+      <span class="pick-moves">
         <button data-chip-move="${i}:-1" aria-label="Move up"${rank === 0 ? " disabled" : ""}>${ICO_CHEV_U}</button>
         <button data-chip-move="${i}:1" aria-label="Move down"${rank === list.length - 1 ? " disabled" : ""}>${ICO_CHEV_D}</button>
       </span>
-      <button class="chip-x" data-chip-remove="${i}" aria-label="Remove pick">${ICO_X}</button>
-    </span>`).join("");
+      <button class="pick-x" data-chip-remove="${i}" aria-label="Remove pick">${ICO_X}</button>
+    </div>`).join("");
   hydrateArtwork($("pick-chips"));
   armPreviews($("pick-chips"), picks);
   $("pick-chips").querySelectorAll("[data-chip-remove]").forEach((b) =>
@@ -1088,7 +1087,7 @@ function renderResultsRefresh() {
 function resultRow(it, have) {
   const added = have.has(it.kind + ":" + it.id);
   const art = it.image_url
-    ? `<img class="art ${it.kind === "artist" ? "round" : ""}" data-art="${esc(it.image_url)}" src="assets/logo.svg" alt="">`
+    ? `<img class="art" data-art="${esc(it.image_url)}" src="assets/logo.svg" alt="">`
     : `<span class="artph"><img src="assets/logo.svg" alt=""></span>`;
   const cover = it.kind === "track"
     ? `<button type="button" class="artwrap cover${coverHasPreview(it) ? " has-preview" : ""}" data-cover-preview="${esc(it.id)}" aria-label="Play preview">
@@ -1103,7 +1102,7 @@ function resultRow(it, have) {
     <div class="row ${added ? "added" : ""}" data-add="${esc(it.kind)}:${esc(it.id)}" role="button" tabindex="0" aria-pressed="${added}">
       ${cover}
       <span class="meta"><span class="title">${esc(it.name)}</span><span class="artist">${esc(it.subtitle)}</span></span>
-      ${it.duration_ms ? `<span class="dur">${fmtDur(it.duration_ms)}</span>` : ""}
+      <span class="row-add" aria-hidden="true">${added ? ICO_CHECK : ICO_PLUS}</span>
     </div>`;
 }
 function bindAdds(container, items, rerender) {
